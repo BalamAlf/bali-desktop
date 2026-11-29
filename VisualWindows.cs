@@ -142,7 +142,7 @@ namespace BaliDesktop
     {
         public string Text;
         public string[] Controls;
-        public bool Password, Incomplete;
+        public bool Password, Incomplete, Modal;
         public VisualElement[] Elements;
     }
     static class VisualAccessibility
@@ -173,6 +173,8 @@ namespace BaliDesktop
                     if(bounds.IsEmpty || bounds.Width<=0 || bounds.Height<=0 ||
                         !new System.Windows.Rect(target.Bounds.X,target.Bounds.Y,target.Bounds.Width,target.Bounds.Height).IntersectsWith(bounds))continue;
                     object pattern;
+                    if(current.ControlType==ControlType.Window && item.TryGetCurrentPattern(WindowPattern.Pattern,out pattern))
+                        result.Modal|=((WindowPattern)pattern).Current.IsModal;
                     string name=current.Name??"";
                     if(elements.Count<100 && name.Length>0 && !VisualText.HasSensitiveContent(name))
                     {

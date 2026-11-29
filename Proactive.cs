@@ -53,7 +53,7 @@ namespace BaliDesktop
         string lastProactiveReason="Sin propuestas.";
         DateTime proposedUntil;
         bool environmentProbeRunning;
-        bool ProactiveBusy {get{return floatingActive || busyConversation || speaking || speechPending || capture!=null || transcription!=null || desktopWork!=null;}}
+        bool ProactiveBusy {get{return floatingActive || busyConversation || speaking || speechPending || capture!=null || transcription!=null || desktopWork!=null || workflowCurrent!=null;}}
         string ForegroundApp()
         {
             try

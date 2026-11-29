@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -65,59 +65,19 @@ namespace BaliDesktop
                     t=>Dispatcher.Invoke(()=>{desktopConfig.Routines.Remove(chosen);SaveDesktop();return "Rutina eliminada.";})),floating);
                 return true;
             }
-            StartRoutine(chosen,origin,floating);
+            var plan=PlanFromLegacy(chosen);
+            if(plan==null)DesktopReply("La rutina no tiene pasos válidos.",floating);else ProposeWorkflow(plan,origin,floating,true);
             return true;
         }
         bool CanUseDesktopApp(DesktopApp app)
         {var permit=Permission(app);return permit!=null && !permit.Excluded;}
         void StartRoutine(DesktopRoutine routine,string origin,bool floating,Action<string> report=null)
         {
-            if(routine.Steps.Count==0){if(report!=null)report("La rutina no tiene pasos.");else DesktopReply("La rutina no tiene pasos.",floating);return;}
-            var steps=routine.Steps.ToArray();
-            Func<CancellationToken,string> execute=token=>
-            {
-                var lines=new List<string>();var started=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach(var step in steps)
-                {
-                    if(token.IsCancellationRequested){lines.Add("Pasos restantes cancelados.");break;}
-                    try
-                    {
-                        switch(step.Kind)
-                        {
-                            case DesktopStepKind.Open:
-                                if(!started.Add(step.Target)){lines.Add("Apertura repetida omitida.");break;}
-                                var app=Dispatcher.Invoke(()=>toolsRouter.Allowed("abrir-catalogo")?
-                                    desktopApps.FirstOrDefault(x=>x.Id==step.Target && CanUseDesktopApp(x)):null);
-                                lines.Add(app==null?"Aplicación omitida por permiso o ubicación.":DesktopCatalog.Launch(app,Dispatcher.Invoke(()=>Permission(app))));
-                                break;
-                            case DesktopStepKind.Folder:
-                                lines.Add(Dispatcher.Invoke(()=>toolsRouter.Allowed("abrir-catalogo") &&
-                                    desktopConfig.Folders.Contains(step.Target,StringComparer.OrdinalIgnoreCase))?
-                                    OpenDesktopFolder(step.Target):"Carpeta omitida por permiso.");
-                                break;
-                            case DesktopStepKind.Agenda:
-                                lines.Add(Dispatcher.Invoke(()=>toolsRouter.Interpret("qué tengo hoy",origin,DateTime.Now)));
-                                break;
-                            case DesktopStepKind.Focus:
-                                Dispatcher.Invoke(()=>ChangeMode(Mode.Concentrado));lines.Add("Modo Concentrado activado.");break;
-                            default:lines.Add("Paso desconocido omitido.");break;
-                        }
-                    }
-                    catch(Exception){lines.Add("Windows no completó el paso.");}
-                }
-                if(!token.IsCancellationRequested && lines.Count>0)
-                    Dispatcher.Invoke(()=>{
-                        if(!settings.Learning || FindRoutine(routine.Name)!=routine)return;
-                        var usage=desktopConfig.Proactive.Uses;
-                        int count;usage.TryGetValue(routine.Name,out count);
-                        usage[routine.Name]=Math.Min(100,count+1);
-                        SaveDesktop();
-                    });
-                return String.Join("\n",lines);
-            };
-            if(floating && sttNeedsReview)
-                DesktopReply(AskDesktop("rutina","¿Ejecuto la rutina "+routine.Name+"?",origin,execute),true);
-            else RunDesktop("rutina",origin,execute,key:"rutina|"+routine.Name,callback:report);
+            var plan=PlanFromLegacy(routine);
+            if(plan==null){if(report!=null)report("La rutina no tiene pasos válidos.");return;}
+            var run=CreateWorkflow(plan,origin);
+            run.LegacyRoutine=true;
+            StartWorkflow(run,"Rutina local solicitada explícitamente",floating,report);
         }
         void DesktopRoutinePage(Panel page)
         {
@@ -168,7 +128,7 @@ namespace BaliDesktop
                 if(toolsRouter.Allowed("rutina") && routine!=null && step!=null){routine.Steps.Remove(step);SaveDesktop();showSteps();}
             });
             ActionButton(page,"Ejecutar rutina seleccionada",()=>
-            {var routine=routines.SelectedItem as DesktopRoutine;if(routine!=null)StartRoutine(routine,"panel",false,m=>result.Text=m);});
+            {var routine=routines.SelectedItem as DesktopRoutine;if(routine!=null && System.Windows.MessageBox.Show(panel,"¿Ejecutar los pasos de "+routine.Name+"?","Confirmar rutina",System.Windows.MessageBoxButton.YesNo)==System.Windows.MessageBoxResult.Yes)StartRoutine(routine,"panel",false,m=>result.Text=m);});
             show();
         }
     }

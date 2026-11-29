@@ -1,5 +1,13 @@
 ﻿# Evolución
 
+## Versiones previstas
+
+- **1.10.1 Experience & Quality Recovery**. Primera candidata de distribución y conversación flotante consolidada.
+- **1.11 Contextual Memory**.
+- **1.12 Personal Agent**.
+- **1.13 Optimization & Stability**.
+- **2.0 Unified Bali**.
+
 ## Después de Adaptive Life 1.1
 
 1. Medir RAM con un arranque en frío equivalente en 1.0 y 1.1.

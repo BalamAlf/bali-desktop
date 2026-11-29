@@ -104,6 +104,9 @@ namespace BaliDesktop
                 CheckVoiceAndProactive(log);
                 CheckVision(log);
                 CheckComputerControl(log);
+                CheckWorkflows(folder,log);
+                CheckExperience(folder,log);
+                CheckRecoveryCandidate(log);
                 CheckPersonal(folder,log);
                 CheckNaturalSpeech(folder,log);
                 return 0;
@@ -165,6 +168,11 @@ namespace BaliDesktop
         {
             if(personalValidation) { PersonalValidationTick(now); return; }
             if(floatingValidation) { FloatingValidationTick(now); return; }
+            if(workflowValidation) { WorkflowValidationTick(now); return; }
+            if(experienceValidation) { ExperienceValidationTick(now); return; }
+            if(rcValidation) { CandidateValidationTick(now); return; }
+            if(smartValidation) { SmartValidationTick(now); return; }
+            if(compactSendValidation) { CompactSendValidationTick(now); return; }
             if(lipValidation) { LipValidationTick(now); return; }
             if(voiceValidation) { VoiceValidationTick(now); return; }
             if (agentValidation)

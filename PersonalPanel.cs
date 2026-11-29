@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -45,13 +45,13 @@ namespace BaliDesktop
         {
             string result;
             toolsRouter.ReviewVoice=floating && sttNeedsReview;
-            try { result=toolsRouter.Interpret(text,floating?"voz":"texto",DateTime.Now); }
+            try { result=toolsRouter.Interpret(text,floating?"voz":TypedOrigin,DateTime.Now); }
             finally { toolsRouter.ReviewVoice=false; }
             speechIntent=toolsRouter.LastIntent; speechParameters=toolsRouter.LastParameters;
             if(result==null) return false;
             AddLine("user",text,true); AddLine("assistant",result,true);
             lastSpoken=result; RefreshTranscript(); SetDialogueStatus(null,result);
-            if(floating || settings.Voice) Play(result);
+            if(floating || TextVoiceEnabled) Play(result);
             return true;
         }
         void PersonalTick(double now)

@@ -30,24 +30,21 @@ namespace BaliDesktop
         Brush ink, muted, surface, canvas, button;
 
         static Brush ColorOf(string hex) { return (Brush)new BrushConverter().ConvertFromString(hex); }
-        void OpenPanel(int tab=0)
+        void OpenPanel(int tab=HomeTab)
         {
             if (panel != null) { tabs.SelectedIndex=tab; panel.Activate(); return; }
-            ink=ColorOf(settings.Light?"#12283A":"#E6F4FF");
-            muted=ColorOf(settings.Light?"#3A566B":"#A3BDCF");
-            surface=ColorOf(settings.Light?"#FFFFFF":"#152B40");
-            canvas=ColorOf(settings.Light?"#E7F1F7":"#0A1726");
-            button=ColorOf(settings.Light?"#CFE5F3":"#26445D");
-            panel=new Window { Title="Bali Desktop",Width=720,Height=625,MinWidth=460,MinHeight=410,Background=canvas,Foreground=ink,
-                FontFamily=new FontFamily("Segoe UI"),WindowStartupLocation=WindowStartupLocation.CenterScreen,Icon=IconSource() };
-            var root=new DockPanel { Margin=new Thickness(22) };
-            var title=Label("Bali Desktop",31);
-            title.FontWeight=FontWeights.SemiBold;
-            title.Margin=new Thickness(0,0,0,15);
-            DockPanel.SetDock(title,Dock.Top);
-            root.Children.Add(title);
+            bool light=LightTheme;
+            ink=ColorOf(light?"#142839":"#ECF4F8");
+            muted=ColorOf(light?"#405669":"#B7CBDA");
+            surface=ColorOf(light?"#F8FAFC":"#142637");
+            canvas=ColorOf(light?"#E8EEF2":"#0D1925");
+            button=ColorOf(light?"#D8E6EF":"#243D51");
+            panel=new Window { Title="Bali Desktop",Width=980,Height=680,MinWidth=620,MinHeight=440,Background=canvas,Foreground=ink,
+                FontFamily=new FontFamily("Segoe UI"),FontSize=14,WindowStartupLocation=WindowStartupLocation.Manual,Icon=IconSource(),
+                Resources=ExperienceResources(ink,surface,button)};
+            FitMainPanel(panel);
+            var root=new DockPanel { Margin=new Thickness(18) };
             tabs=new TabControl { Background=surface,BorderBrush=button };
-            root.Children.Add(tabs);
             panel.Content=root;
             ConversationPage(Page("Conversar"));
             GeneralPage(Page("General"));
@@ -62,12 +59,21 @@ namespace BaliDesktop
             AddPersonalPages();
             var visionPage=Page("Visión");
             var computerPage=Page("Control de escritorio");
+            var workflowPage=Page("Automatizaciones");
+            var dashboard=Page("Inicio");
+            var connections=Page("Conexiones");
+            Dashboard(dashboard);
+            bool connectionsBuilt=false;
+            InstallNavigation(root);
+            Action workflowRefresh=null;
             bool agentsBuilt=false, voiceBuilt=false, intelligenceBuilt=false, lipsBuilt=false;
             bool visionBuilt=false;
             bool computerBuilt=false;
             tabs.SelectionChanged+=(s,e)=>
             {
                 if(e.Source!=tabs) return;
+                if(tabs.SelectedIndex==ConnectionsTab && !connectionsBuilt){connectionsBuilt=true;BuildConnectionsPage(connections);}
+                if(tabs.SelectedIndex==WorkflowTab && workflowRefresh==null)workflowRefresh=BuildWorkflowPage(workflowPage);
                 if(tabs.SelectedIndex==3 && !voiceBuilt) { voiceBuilt=true; VoicePage(voicePage); }
                 if(tabs.SelectedIndex==IntelligenceTab && !intelligenceBuilt) { intelligenceBuilt=true; IntelligencePage(intelligencePage); }
                 if(tabs.SelectedIndex==IntelligenceTab) RefreshIntelligence();
@@ -88,7 +94,7 @@ namespace BaliDesktop
                 demoIndex=-1;
                 preview=null;
             };
-            panel.Closed += (s,e)=>{ CancelConversation(); panel=null; gallery=null; conversationFace=null; transcriptPanel=null; transcriptScroll=null;
+            panel.Closed += (s,e)=>{ if(workflowRefresh!=null)WorkflowChanged-=workflowRefresh; if(!floatingActive && (capture!=null || transcription!=null))StopListening(); panel=null; gallery=null; conversationFace=null; transcriptPanel=null; transcriptScroll=null;
                 liveReply=null; entry=null; microphoneButton=null; providerStatus=null; response=null;
                 appearancePreviews.Clear(); agentCards.Clear(); diagnostics=null; demoIndex=-1; preview=null; };
             panel.Show();
@@ -118,7 +124,7 @@ namespace BaliDesktop
         Button ActionButton(Panel page,string text,Action action)
         {
             var control=new Button { Content=text,Background=button,Foreground=ink,BorderBrush=button,Padding=new Thickness(11,6,11,6),
-                Margin=new Thickness(0,4,7,6),HorizontalAlignment=HorizontalAlignment.Left,MinHeight=32 };
+                Margin=new Thickness(0,4,7,6),HorizontalAlignment=HorizontalAlignment.Left,MinHeight=38 };
             control.Click+=(s,e)=>action();
             page.Children.Add(control);
             return control;
@@ -141,6 +147,7 @@ namespace BaliDesktop
         void Respond(string text,bool floating=false,Reply resolved=null)
         {
             var reply=resolved??conversation.Respond(text,settings.Memory);
+            bool fromCompact=floating?compactVoiceTurn:TypedOrigin=="chat";
             Interact(false);
             switch (reply.Intent)
             {
@@ -156,8 +163,14 @@ namespace BaliDesktop
                     Save();
                     break;
                 case Intent.Hide: HidePet(); break;
-                case Intent.Agents: OpenPanel(AgentsTab); break;
-                case Intent.Life: OpenPanel(LifeTab); break;
+                case Intent.Agents:
+                    if(fromCompact)reply=new Reply(Intent.Agents,"Puedes abrir el laboratorio de agentes desde el menú de la bandeja de Bali.");
+                    else OpenPanel(AgentsTab);
+                    break;
+                case Intent.Life:
+                    if(fromCompact)reply=new Reply(Intent.Life,"Puedes abrir Vida artificial en Ajustes, desde el panel principal de Bali.");
+                    else OpenPanel(LifeTab);
+                    break;
                 case Intent.Classic: ChangeAppearance(FaceStyle.Clásico); break;
                 case Intent.Minimal: ChangeAppearance(FaceStyle.Minimalista); break;
                 case Intent.Unknown: life.Cue(Expression.Confusión,2,5); break;
@@ -166,7 +179,7 @@ namespace BaliDesktop
             AddLine("assistant",reply.Text);
             lastSpoken=reply.Text;
             RefreshTranscript();
-            if((floating && floatingActive) || settings.Voice) Play(reply.Text);
+            if((floating && floatingActive) || TextVoiceEnabled) Play(reply.Text);
             SetDialogueStatus(null,reply.Text);
         }
         void GeneralPage(Panel page)
@@ -190,11 +203,8 @@ namespace BaliDesktop
             Toggle(page,"Permitir movimiento autónomo",settings.Move,n=>{settings.Move=n; if (!n) destination=null;});
             Toggle(page,"Ignorar clics en Bali",settings.Pass,n=>{settings.Pass=n; Apply();});
             Toggle(page,"Ocultar durante descanso e inactividad",settings.AutoHide,n=>settings.AutoHide=n);
-            Toggle(page,"Tema claro",settings.Light,n=>
-            {
-                settings.Light=n;
-                Dispatcher.BeginInvoke(new Action(()=>{panel.Close(); OpenPanel(1);}));
-            });
+            ThemeSelection(page);
+            CompactSettings(page);
             Toggle(page,"Iniciar al entrar en Windows",settings.Startup,SetStartup);
         }
         void SetStartup(bool value)
@@ -224,13 +234,13 @@ namespace BaliDesktop
             Heading(page,"Voz local");
             page.Children.Add(Label(voice.Status));
             Toggle(page,"Reproducir respuestas automáticamente",settings.Voice,n=>settings.Voice=n);
-            Toggle(page,"Permitir escucha en el panel de conversación",settings.Microphone,n=>{settings.Microphone=n; if (!n) CancelConversation();});
+            Toggle(page,"Permitir escucha en el panel de conversación",settings.Microphone,n=>{settings.Microphone=n; if (!n && !floatingActive) StopListening();});
             page.Children.Add(Label("Un clic en Bali flotante inicia un turno. Otro clic lo cancela. Si DeepSeek está configurado y verificado, las preguntas abiertas pueden generar una consulta. Con los clics desactivados, usa la bandeja."));
             Toggle(page,"Consultas directas a DeepSeek mediante voz",settings.Intelligence.DirectVoiceOnline,n=>settings.Intelligence.DirectVoiceOnline=n);
             Toggle(page,"Confirmar verbalmente transcripciones dudosas",settings.Intelligence.ConfirmVoiceOnline,n=>settings.Intelligence.ConfirmVoiceOnline=n);
             Toggle(page,"Abrir automáticamente el chat al consultar por voz",settings.Intelligence.AutoOpenVoiceChat,n=>settings.Intelligence.AutoOpenVoiceChat=n);
             Toggle(page,"Conversación continua desde Bali flotante",settings.Intelligence.ContinuousVoice,n=>
-            { settings.Intelligence.ContinuousVoice=n; if(!n && followUp && capture!=null) CancelConversation(); });
+            { settings.Intelligence.ContinuousVoice=n; if(!n && followUp && capture!=null) CancelDialogue("voz"); });
             Toggle(page,"Usar el último tema en preguntas de seguimiento",settings.Intelligence.VoiceTopicContext,n=>
             { settings.Intelligence.VoiceTopicContext=n; if(!n)voiceSession.Clear(); });
             Range(page,"Vigencia del tema por voz",30,300,settings.Intelligence.VoiceTopicSeconds,n=>settings.Intelligence.VoiceTopicSeconds=n,n=>n.ToString("0")+" s");
@@ -296,7 +306,7 @@ namespace BaliDesktop
             actions.Children.Add(select);
             var text=Label("");
             page.Children.Add(text);
-            diagnostics=new TextBlockBridge(text,()=>String.Format("Bali Desktop 1.8 · WPF\nVida artificial activa · {0}\nCPU {1:0.00} % del equipo · RAM {2} MiB\nContexto online: {4}\nRegistro: {3}",
+            diagnostics=new TextBlockBridge(text,()=>String.Format("Bali Desktop 1.10 · WPF\nVida artificial activa · {0}\nCPU {1:0.00} % del equipo · RAM {2} MiB\nContexto online: {4}\nRegistro: {3}",
                 voice.Status,currentCpu,currentRam,Path.Combine(store.Folder,"bali.log"),contextLabels));
             ActionButton(page,"Abrir registro técnico",()=>{var path=Path.Combine(store.Folder,"bali.log"); if(File.Exists(path))Process.Start("notepad.exe","\""+path+"\"");});
         }
@@ -307,20 +317,52 @@ namespace BaliDesktop
             page.Children.Add(choices);
             foreach (FaceStyle style in Enum.GetValues(typeof(FaceStyle)))
             {
-                var card=new StackPanel { Width=230, Background=canvas, Margin=new Thickness(0,5,12,9) };
+                var card=new StackPanel { Width=184, Background=canvas, Margin=new Thickness(0,5,12,9) };
                 choices.Children.Add(card);
-                var sample=new Face(expressions,style) { Width=188, Height=172, IsHitTestVisible=false };
+                var sample=new Face(expressions,style) { Width=153, Height=137, IsHitTestVisible=false, Options=settings.Experience };
                 appearancePreviews.Add(sample);
                 card.Children.Add(sample);
                 var choose=new RadioButton
                 {
-                    Content=style==FaceStyle.Minimalista ? "Bali minimalista" : "Bali clásico",
+                    Content=AppearanceName(style),
                     GroupName="BaliAppearance", Foreground=ink, Margin=new Thickness(16,0,12,16),
                     IsChecked=settings.Appearance==style
                 };
                 choose.Checked+=(s,e)=>ChangeAppearance(style);
                 card.Children.Add(choose);
             }
+            AppearancePreferences(page);
+        }
+        void AppearancePreferences(Panel page)
+        {
+            var palette=Choice(page,"Color en Orb y Retro Pixel",new[]{"Cian","Azul","Violeta","Verde","Ámbar","Blanco"});
+            palette.SelectedIndex=Math.Max(0,Math.Min(5,settings.Experience.EyeColor));
+            palette.SelectionChanged+=(s,e)=>{if(palette.SelectedIndex>=0){settings.Experience.EyeColor=palette.SelectedIndex;ApplyExperience();Save();}};
+            Range(page,"Iluminación ambiental",0,1,settings.Experience.Glow,n=>{settings.Experience.Glow=n;face.InvalidateVisual();},Percent);
+            Range(page,"Velocidad de animación",.4,1.5,settings.Experience.Speed,n=>settings.Experience.Speed=n,Percent);
+            Toggle(page,"Movimiento reducido",settings.Experience.ReduceMotion,n=>{settings.Experience.ReduceMotion=n;destination=null;ApplyExperience();});
+            var actionsMode=Choice(page,"Acciones de la mascota",new[]{"Contextuales al acercarse","Siempre visibles","Solo por menú o teclado"});
+            actionsMode.SelectedIndex=Math.Max(0,Math.Min(2,settings.Experience.FloatingActions));
+            actionsMode.SelectionChanged+=(s,e)=>{if(actionsMode.SelectedIndex>=0){settings.Experience.FloatingActions=actionsMode.SelectedIndex;RefreshFloatingPreferences();Save();}};
+            var actionPlacement=Choice(page,"Posición de acciones y editor",new[]{"Automática","Encima","Debajo","Izquierda","Derecha"});
+            actionPlacement.SelectedIndex=Math.Max(0,Math.Min(4,settings.Experience.ActionPlacement));
+            actionPlacement.SelectionChanged+=(s,e)=>{if(actionPlacement.SelectedIndex>=0){settings.Experience.ActionPlacement=actionPlacement.SelectedIndex;PositionFloatingInteraction();Save();}};
+            Range(page,"Intensidad de las transiciones contextuales",0,1,settings.Experience.ActionMotion,
+                n=>settings.Experience.ActionMotion=n,Percent);
+            Toggle(page,"Desactivar efectos ambientales",settings.Experience.Still,n=>{settings.Experience.Still=n;ApplyExperience();});
+            Toggle(page,"Tamaño compacto",settings.Experience.CompactPet,n=>{settings.Experience.CompactPet=n;ApplyExperience();});
+            Range(page,"Tamaño",140,360,settings.Size,n=>{settings.Size=n;Apply();},n=>n.ToString("F0"));
+            Range(page,"Opacidad",.35,1,settings.Opacity,n=>{settings.Opacity=n;Apply();},Percent);
+            Toggle(page,"Permanecer encima",settings.Top,n=>{settings.Top=n;Apply();});
+            ActionButton(page,"Restaurar posición",()=>{ShowPet();Home();Save();});
+            ActionButton(page,"Restaurar personalización",()=>
+            {
+                var current=settings.Experience;
+                settings.Experience=new ExperienceOptions{Theme=current.Theme,KeepChat=current.KeepChat,CompactResponse=current.CompactResponse};
+                settings.Size=220;settings.Opacity=1;settings.Top=true;ApplyExperience();
+                ChangeAppearance(FaceStyle.Minimalista);
+                Dispatcher.BeginInvoke(new Action(()=>{if(panel!=null){panel.Close();OpenPanel(AppearanceTab);}}));
+            });
         }
         void ChangeAppearance(FaceStyle style)
         {
@@ -328,6 +370,7 @@ namespace BaliDesktop
             face.StyleVariant=style;
             if (gallery!=null) gallery.StyleVariant=style;
             if (conversationFace!=null) conversationFace.StyleVariant=style;
+            RefreshFloatingPreferences();
             Save();
         }
         void Preview(Expression value,double seconds)

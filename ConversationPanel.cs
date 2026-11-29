@@ -97,16 +97,10 @@ namespace BaliDesktop
             {
                 if(!settings.Intelligence.ToggleCapture && e.Key==Key.Space) { e.Handled=true; FinishListening(); }
             };
-            ActionButton(actions,"Cancelar",CancelConversation);
+            ActionButton(actions,"Cancelar turno",()=>CancelDialogue("texto"));
             ActionButton(actions,"Leer respuesta",()=>{ if(!String.IsNullOrEmpty(lastSpoken)) Play(lastSpoken); });
             ActionButton(actions,"Detener audio",StopPlayback);
-            ActionButton(actions,"Nueva conversación",()=>
-            {
-                CancelConversation();
-                session.Clear(); lastSpoken=null;
-                RefreshTranscript();
-                response.Text="Conversación nueva. Los recuerdos aprobados siguen disponibles.";
-            });
+            ActionButton(actions,"Nueva conversación",NewDialogue);
             ActionButton(actions,"Gestionar recuerdos",()=>MemoryDialog(ActiveInput()));
             var oldCommands=new StackPanel();
             var disclose=new Expander { Header="Comandos y preguntas locales",Foreground=ink,Content=oldCommands,Margin=new Thickness(0,9,0,3) };
@@ -134,6 +128,7 @@ namespace BaliDesktop
         }
         void RefreshTranscript()
         {
+            RefreshCompact();
             if(transcriptPanel==null) return;
             transcriptPanel.Children.Clear();
             if(session.Count==0) transcriptPanel.Children.Add(Label("Sin mensajes en esta sesión."));
@@ -152,35 +147,46 @@ namespace BaliDesktop
             var config=settings.Intelligence;
             providerStatus.Text=(config.Enabled?(config.Verified?"Local y DeepSeek a petición":"Local · DeepSeek pendiente de prueba"):"Proveedor local")+" · "+connection;
         }
-        void SendLocal()
+        void SendLocal(){SendFromMain(false);}
+        void SendOnline(){SendFromMain(true);}
+        void SendFromMain(bool online)
         {
-            if(floatingActive || busyConversation || capture!=null || transcription!=null) return;
-            string text=entry.Text.Trim();
-            if(text.Length==0) return;
-            if(TryComputer(text,false) || TryVisual(text,false) || TryDesktop(text,false)) { entry.Clear(); return; }
-            if(TryPersonal(text,false)) { entry.Clear(); return; }
-            if(conversation.Respond(text,settings.Memory).Intent==Intent.Unknown)
+            var input=entry;
+            compactTypedContext=false;
+            if(input!=null && SubmitTyped(input.Text.Trim(),online,"texto"))input.Clear();
+        }
+        bool SubmitTyped(string text,bool online,string channel)
+        {
+            if(text.Length==0 || floatingActive || busyConversation || capture!=null || transcription!=null)return false;
+            var running=dialogue.Find(channel);
+            if(running!=null && running.Phase==DialoguePhase.Executing)
+            {SetDialogueStatus(null,"Este turno sigue en ejecución. Puedes cancelarlo antes de enviar otro.");return false;}
+            var previous=routedTurn;
+            var current=dialogue.Begin(channel,text);
+            routedTurn=current;
+            try
             {
-                response.Text=settings.Intelligence.Enabled?"Puedes enviarlo con «Consultar a DeepSeek».":"Bali puede responder comandos locales. Configura DeepSeek para preguntas abiertas.";
-                return;
+                if(TryComputer(text,false) || TryVisual(text,false) || TryDesktop(text,false) || TryConnectorText(text) || TryPersonal(text,false))
+                    return true;
+                var reply=conversation.Respond(text,settings.Memory);
+                if(reply.Intent!=Intent.Unknown){Respond(text,false,reply);return true;}
+                if(!online)
+                {
+                    SetDialogueStatus(null,settings.Intelligence.Enabled?"Puedes enviar esta pregunta con el botón DeepSeek.":"DeepSeek está desactivado. Puedes usar los comandos locales.");
+                    return false;
+                }
+                if(!settings.Intelligence.Enabled || !settings.Intelligence.Verified || !vault.Exists)
+                {SetDialogueStatus(null,"Configura y autoriza la prueba controlada en Inteligencia.");return false;}
+                RunOnline(text,false,null);
+                return true;
             }
-            entry.Clear();
-            Respond(text);
+            finally
+            {
+                if(current.Phase==DialoguePhase.Interpreting)current.Phase=DialoguePhase.Complete;
+                routedTurn=previous;RefreshCompact();
+            }
         }
-        void SendOnline()
-        {
-            if(floatingActive || busyConversation || capture!=null || transcription!=null) return;
-            string text=entry.Text.Trim();
-            if(text.Length==0) return;
-            if(TryComputer(text,false) || TryVisual(text,false) || TryDesktop(text,false)) { entry.Clear(); return; }
-            if(TryPersonal(text,false)) { entry.Clear(); return; }
-            if(conversation.Respond(text,settings.Memory).Intent!=Intent.Unknown) { entry.Clear(); Respond(text); return; }
-            if(!settings.Intelligence.Enabled || !settings.Intelligence.Verified || !vault.Exists)
-            { response.Text="Configura y autoriza la prueba controlada en Inteligencia."; return; }
-            entry.Clear();
-            RunOnline(text,false,null);
-        }
-        async void RunOnline(string text,bool diagnostic,TextBlock result,bool floating=false,Action<string> proposal=null,ChatContext visual=null)
+        async void RunOnline(string text,bool diagnostic,TextBlock result,bool floating=false,Action<string> proposal=null,ChatContext visual=null,ChatContext proposalContext=null)
         {
             if(busyConversation || capture!=null || transcription!=null) return;
             var snapshot=settings.Intelligence.Snapshot();
@@ -190,8 +196,8 @@ namespace BaliDesktop
             {
                 if(!snapshot.Enabled || !vault.Exists) throw new ConversationError("Habilita DeepSeek y guarda una API Key.");
                 if(diagnostic) { snapshot.Output=24; snapshot.ShareHistory=snapshot.ShareState=snapshot.ShareHabits=snapshot.ShareMemories=false; }
-                string query=floating && snapshot.VoiceTopicContext?voiceSession.Resolve(text,clock.Elapsed.TotalSeconds,snapshot.VoiceTopicSeconds):text;
-                context=visual??(proposal==null?ContextBuilder.Build(query,snapshot,settings.Memory,session,memoryBook,floating):ToolProposal.Context(text,snapshot));
+                string query=!diagnostic && proposal==null && visual==null && snapshot.VoiceTopicContext?voiceSession.Resolve(text,clock.Elapsed.TotalSeconds,snapshot.VoiceTopicSeconds):text;
+                context=proposalContext??visual??(proposal==null?ContextBuilder.Build(query,snapshot,settings.Memory,session,memoryBook,floating):ToolProposal.Context(text,snapshot));
                 key=vault.Read();
             }
             catch(ConversationError ex) { if(floating) SpeakFloatingNotice(ex.Message); else SetDialogueStatus(result,ex.Message); return; }
@@ -204,6 +210,10 @@ namespace BaliDesktop
             }
             if(chatService==null) { deepSeek=new DeepSeekProvider(); chatService=new ConversationService(usageLedger,deepSeek); }
             var owned=new CancellationTokenSource();
+            var active=routedTurn??dialogue.Begin(floating?"voz":proposal==null?"texto":"propuesta",text);
+            active.Own(owned,"DeepSeek");
+            active.Phase=DialoguePhase.Processing;
+            onlineDialogue=active;
             turn=owned; busyConversation=true; receivingText=false;
             visualTurnRunning=visual!=null;
             var originalPanel=panel;
@@ -241,7 +251,7 @@ namespace BaliDesktop
                         SetDialogueStatus(result,"Conexión confirmada. Revisa Consumo.");
                     }
                 }
-                else if((floating?floatingActive:panel==originalPanel) && !owned.IsCancellationRequested)
+                else if((proposal==null || panel==originalPanel) && !owned.IsCancellationRequested)
                 {
                     if(proposal!=null) { proposal(answer); return; }
                     if(answer.Length==0)
@@ -251,6 +261,7 @@ namespace BaliDesktop
                     }
                     else
                     {
+                        active.Result=answer;active.Phase=DialoguePhase.Complete;
                         AddLine("assistant",answer,visual!=null);
                         if(visual!=null)
                         {
@@ -259,22 +270,24 @@ namespace BaliDesktop
                         }
                         lastSpoken=answer;
                         SetDialogueStatus(null,"Respuesta de DeepSeek.");
+                        if(visual==null && snapshot.VoiceTopicContext && settings.Intelligence.VoiceTopicContext)
+                            voiceSession.Remember(text,clock.Elapsed.TotalSeconds,VoiceSession.IsFollowUp(text));
                         if(floating)
                         {
-                            if(visual==null && snapshot.VoiceTopicContext && settings.Intelligence.VoiceTopicContext)
-                                voiceSession.Remember(text,clock.Elapsed.TotalSeconds,VoiceSession.IsFollowUp(text));
                             var plain=SpokenQuestion.ForSpeech(answer);
                             Play(String.IsNullOrWhiteSpace(plain)?"La respuesta está disponible en Conversar.":plain);
                         }
-                        else if(settings.Voice)Play(answer);
+                        else if(active.Channel=="chat"?settings.Experience.CompactResponse!=0:settings.Voice)Play(SpokenQuestion.ForSpeech(answer));
                     }
                     try { memoryBook.Used(context.Used); } catch(Exception) { }
                 }
             }
             catch(ConversationError ex)
             {
+                active.Phase=owned.IsCancellationRequested?DialoguePhase.Cancelled:DialoguePhase.Error;
+                active.Error=owned.IsCancellationRequested?null:ex.Message;
                 connection=owned.IsCancellationRequested?"Consulta cancelada":"Última consulta no disponible";
-                if(panel==originalPanel) SetDialogueStatus(result,ex.Message);
+                if(!owned.IsCancellationRequested && (proposal==null || panel==originalPanel)) SetDialogueStatus(result,ex.Message);
                 if(visual!=null && !owned.IsCancellationRequested)
                 {
                     visualOnlineResult=ex.Message;
@@ -285,8 +298,11 @@ namespace BaliDesktop
             }
             finally
             {
-                if(!success && !diagnostic && proposal==null && panel==originalPanel && !owned.IsCancellationRequested && collected.Length>0)
+                if(!success && !diagnostic && proposal==null && !owned.IsCancellationRequested && collected.Length>0)
                     AddLine("assistant",collected.ToString()+" [respuesta incompleta]",visual!=null);
+                if(owned.IsCancellationRequested)active.Phase=DialoguePhase.Cancelled;
+                else if(active.Phase==DialoguePhase.Processing || active.Phase==DialoguePhase.Streaming)active.Phase=DialoguePhase.Complete;
+                active.Release(owned);onlineDialogue=null;
                 turn=null; busyConversation=false; receivingText=false; owned.Dispose();
                 visualTurnRunning=false;
                 liveReply=null;
@@ -302,16 +318,19 @@ namespace BaliDesktop
         }
         void SetDialogueStatus(TextBlock specific,string message)
         {
+            if(specific==null)CompactStatus(message);
             var target=specific??response;
             if(target!=null) target.Text=message;
         }
         void CancelConversation()
         {
+            foreach(var cancellation in connectorRunning.Values.ToArray())cancellation.Cancel();
             if(toolsRouter!=null) toolsRouter.Cancel();
             ClearVision();
             StopComputer(false);
             voiceSession.Clear();
             ClearDesktopPending();
+            CloseWorkflowApproval();
             if(desktopWork!=null)desktopWork.Cancel();
             EndFloating();
             if(turn!=null) turn.Cancel();
@@ -387,7 +406,7 @@ namespace BaliDesktop
                         pcm.Length/32000.0,20*Math.Log10(Math.Max(.00001,lastLevels.VoiceRms)),lastLevels.Peak,lastLevels.Clipped,enhance));
                 }
                 var primary=CurrentStt;
-                bool desktopApproval=floating && !demo && (DesktopRequiresReliableReply() || VisualAwaitsReply() || ComputerAwaiting);
+                bool desktopApproval=floating && !demo && (DesktopRequiresReliableReply() || WorkflowAwaitsAnswer() || VisualAwaitsReply() || ComputerAwaiting);
                 SpeechResult result;
                 if(desktopApproval)result=await windowsStt.Recognize(prepared,true,owned.Token,true);
                 else if(floating && dictationActive)
@@ -399,6 +418,13 @@ namespace BaliDesktop
                 var other=compare?await RunSpeechDiagnostic(compareWhisperModels?whisperBase:PreferredWhisper,prepared,owned.Token):null;
                 var approvalName=desktopApproval?desktopPendingApp:null;
                 var approvalAnswer=SpokenQuestion.DesktopAnswer(result.Text);
+                if(desktopApproval && WorkflowAwaitsAnswer() && PreferredWhisper.Available && result.HasText && result.Rejected==0 &&
+                    approvalAnswer==SpokenReply.Yes && result.Confidence.GetValueOrDefault()>=.55 && result.Confidence.GetValueOrDefault()<.72)
+                {
+                    other=await RunSpeechDiagnostic(PreferredWhisper,prepared,owned.Token);
+                    if(other!=null && other.Rejected==0 && Workflows.Normalize(other.Text)=="si")
+                        result.ConfirmedDesktopOpening=true;
+                }
                 if(approvalName!=null && PreferredWhisper.Available && approvalAnswer!=SpokenReply.No && approvalAnswer!=SpokenReply.Cancel &&
                     (result.NeedsReview || result.Confidence.Value<.72 ||
                     approvalAnswer!=SpokenReply.Yes && !SpokenQuestion.NamesAppToAuthorize(result.Text,approvalName)))
@@ -471,7 +497,7 @@ namespace BaliDesktop
                     { SpeakFloatingNotice("No entendí la confirmación. Di sí o no, o revisa el texto en Visión."); return; }
                     if(desktopApproval && DesktopAwaitsAnswer())
                     { SpeakFloatingNotice(DesktopApprovalRetry()); return; }
-                    if(floating && (spokenQuestion.Active(clock.Elapsed.TotalSeconds) || DesktopAwaitsAnswer()))
+                    if(floating && (spokenQuestion.Active(clock.Elapsed.TotalSeconds) || DesktopAwaitsAnswer() || WorkflowAwaitsAnswer()))
                     { SpeakFloatingNotice("No entendí. Puedes repetir o cancelar."); return; }
                     lastSpeechOutcome=floating && lastLevels.VoiceRms<.025?
                         "La señal del micrófono llegó baja. Prueba más cerca del micrófono o elige otra entrada en Voz.":
@@ -524,6 +550,8 @@ namespace BaliDesktop
             StopPlayback();
             lipStatus="Preparando voz";
             ClearSpeechTrace();
+            spokenDialogue=onlineDialogue??routedTurn??(floatingActive?dialogue.Find("voz"):null);
+            if(spokenDialogue!=null)spokenDialogue.Phase=DialoguePhase.Speaking;
             speechPending=true;
             var signals=new SpeechSignals
             {
@@ -546,6 +574,9 @@ namespace BaliDesktop
                 Progress=position=>{ wordCount++; wordPosition=position; },
                 Completed=(cancelled,error)=>
                 {
+                    if(spokenDialogue!=null && spokenDialogue.Phase!=DialoguePhase.Cancelled)
+                        spokenDialogue.Phase=error?DialoguePhase.Error:cancelled?DialoguePhase.Cancelled:DialoguePhase.Complete;
+                    spokenDialogue=null;
                     FinishSpeech(error?"Windows interrumpió la reproducción.":cancelled?"Reproducción cancelada.":"Reproducción finalizada.");
                     CompleteFloatingSpeech(!cancelled && !error);
                 }
@@ -571,7 +602,7 @@ namespace BaliDesktop
                 nextDialogueCue=now+4;
                 life.Cue(capture!=null?Expression.Escucha:receivingText?Expression.Satisfacción:Expression.Procesamiento,6,9);
             }
-            if(liveReply!=null && now>=nextChunk)
+            if((liveReply!=null || onlineDialogue!=null) && now>=nextChunk)
             {
                 nextChunk=now+.09;
                 string delta=null;
@@ -587,8 +618,13 @@ namespace BaliDesktop
                         life.Cue(Expression.Satisfacción,6,9);
                         SetDialogueStatus(null,"Respondiendo con DeepSeek…");
                     }
-                    liveReply.Text+=delta;
-                    transcriptScroll.ScrollToEnd();
+                    if(onlineDialogue!=null){onlineDialogue.Phase=DialoguePhase.Streaming;onlineDialogue.Partial+=delta;RefreshCompact();}
+                    if(liveReply!=null && transcriptScroll!=null)
+                    {
+                        bool nearEnd=transcriptScroll.ScrollableHeight-transcriptScroll.VerticalOffset<30;
+                        liveReply.Text+=delta;
+                        if(nearEnd)transcriptScroll.ScrollToEnd();
+                    }
                 }
             }
         }

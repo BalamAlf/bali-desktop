@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.IO;
 using System.Diagnostics;
@@ -158,6 +158,14 @@ namespace BaliDesktop
         public string LastIntent{get;private set;}
         public string LastParameters{get;private set;}
         public bool AwaitsApproval(string origin,DateTime now){return pending!=null && pendingOrigin==origin && now<=expires;}
+        public Tuple<string,string,DateTime> ApprovalCard(string origin,DateTime now)
+        {
+            if(!AwaitsApproval(origin,now))return null;
+            IBaliTool tool;
+            if(!registry.TryGetValue(pending.Id,out tool))return null;
+            return Tuple.Create(pending.Id+expires.Ticks,tool.Description+
+                (String.IsNullOrWhiteSpace(pending.Text)?"":" · "+pending.Text),expires);
+        }
         public void Cancel(){pending=null;CancelNatural();}
         public void Cancel(string origin)
         {
@@ -173,7 +181,7 @@ namespace BaliDesktop
         public ToolResult Execute(ToolRequest request,string origin,DateTime now,bool confirmed=false)
         {
             IBaliTool tool;
-            if(request==null || !registry.TryGetValue(request.Id??"",out tool) || (origin!="voz" && origin!="panel" && origin!="texto"))
+            if(request==null || !registry.TryGetValue(request.Id??"",out tool) || (origin!="voz" && origin!="panel" && origin!="texto" && origin!="chat"))
                 return No("Solicitud no autorizada.");
             if(!Allowed(tool.Id)){Audit(tool.Id,origin,"denegada","desactivada");return No("La herramienta está desactivada.");}
             LastIntent=tool.Description;

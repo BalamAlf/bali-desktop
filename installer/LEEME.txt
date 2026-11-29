@@ -1,0 +1,23 @@
+Bali Desktop 1.10.1 RC1
+
+Requiere Windows x64 y .NET Framework 4.8.1.
+Si descargaste el ZIP, extrae todos los archivos en una carpeta y abre
+BaliDesktop.exe. Mantén junto al programa las DLL y la carpeta stt.
+Si usaste el instalador, abre Bali Desktop desde el menú Inicio.
+
+Esta distribución sin instalador guarda su perfil en
+%LOCALAPPDATA%\BaliDesktop, igual que la versión instalada.
+Cuando el perfil ya existe, Bali lo reutiliza. Los datos de usuario no
+forman parte del paquete. Conserva ese perfil para futuras actualizaciones.
+
+La escritura y las herramientas locales se pueden usar desde el inicio.
+El micrófono es opcional. La síntesis y Windows Speech usan los idiomas
+que estén instalados en Windows. La carpeta stt incluye Whisper Tiny y Base
+para reconocimiento local. DeepSeek y los conectores se configuran aparte.
+
+El ejecutable y el instalador no tienen firma de código. Windows puede
+mostrar un aviso de editor desconocido. Compara el SHA-256 de la descarga
+con SHA256SUMS.txt en la página de la versión.
+
+Documentación y código: https://github.com/BalamAlf/bali-desktop
+Licencias de dependencias: carpeta licenses.

@@ -12,6 +12,51 @@ namespace BaliDesktop
 {
     static class SpeechBenchmark
     {
+        public static int CompareWorkflow(string folder,bool candidate=false)
+        {
+            Directory.CreateDirectory(folder);
+            using(var log=new StreamWriter(Path.Combine(folder,"workflow-voz.txt")){AutoFlush=true})
+            using(var synth=new SpeechSynthesizer())
+            using(var baseline=new Voice{IncludeWorkflowVocabulary=false})
+            using(var updated=new Voice())
+            {
+                synth.SelectVoice(synth.GetInstalledVoices().First(v=>v.Enabled && v.VoiceInfo.Name.Contains("Helena")).VoiceInfo.Name);
+                var engines=new ISpeechRecognizer[]{new WindowsRecognizer(baseline),new WindowsRecognizer(updated),new WhisperRecognizer(),new WhisperRecognizer(true)};
+                var labels=new[]{"Windows sin frases 1.9","Windows con frases 1.9","Whisper Tiny","Whisper Base"};
+                var correct=new int[engines.Length];var durations=new double[engines.Length];var totals=new int[engines.Length];
+                var phrases=new[]{"Revisa el estado de mi computadora","Prepara mi entorno de trabajo","Pausa la tarea",
+                    "Qué rutinas conoces","Todos los viernes revisa el espacio disponible",
+                    "Abre Visual Studio, revisa mis pendientes y después ponte en modo Concentrado",
+                    "Qué es una uve pe ene","Cuánto usa la ce pe u","Qué es JSON"};
+                if(candidate)phrases=phrases.Concat(new[]{"Qué es una a pe i","Qué es ese cu ele","Cuánta erre a eme estoy usando",
+                    "Qué es una ge pe u","Abre Word y después revisa mis pendientes","Sí, confirma el recordatorio",
+                    "Oye Bali, prepara mi resumen del día"}).ToArray();
+                foreach(string phrase in phrases)
+                {
+                    var pcm=Speak(synth,phrase);
+                    bool withNoise=candidate && phrase.Contains("prepara mi resumen");
+                    if(withNoise)pcm=Mixed(pcm,null,400);
+                    log.WriteLine(phrase+(withNoise?" · ruido sintético":""));
+                    for(int i=0;i<engines.Length;i++)
+                    {
+                        if(!engines[i].Available)continue;
+                        using(var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(20)))
+                        {
+                            var result=engines[i].Recognize(pcm,true,timeout.Token).GetAwaiter().GetResult();
+                            totals[i]++;durations[i]+=result.DecodeSeconds;
+                            bool equal=Workflows.Normalize(TechnicalSpeech.Normalize(result.Text,new TechnicalWord[0]))==
+                                Workflows.Normalize(TechnicalSpeech.Normalize(phrase,new TechnicalWord[0]));
+                            if(equal)correct[i]++;
+                            log.WriteLine(String.Format("  {0} · {1} · {2:0.00} s · {3}",labels[i],equal?"exacta":"distinta",result.DecodeSeconds,result.Text??"sin texto"));
+                        }
+                    }
+                    Array.Clear(pcm,0,pcm.Length);
+                }
+                for(int i=0;i<engines.Length;i++)
+                    if(totals[i]>0)log.WriteLine(String.Format("{0}: {1}/{2} exactas, {3:0.00} s media",labels[i],correct[i],totals[i],durations[i]/totals[i]));
+            }
+            return 0;
+        }
         public static int Vision(string folder)
         {
             Directory.CreateDirectory(folder);

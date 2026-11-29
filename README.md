@@ -1,45 +1,55 @@
-﻿# Bali Desktop
+# Bali Desktop
 
-**Bali Desktop 1.8 — Visual Intelligence 2.0 & Computer Control.** En **Visión**, revisa posiciones y estados de controles. En **Control de escritorio**, habilita por separado ventanas, controles y dictado. [Resultados, límites y prueba interactiva](docs/COMPUTER_CONTROL_1.8.md)
+Bali Desktop es un compañero digital personal para Windows que combina vida artificial, conversación, asistencia de escritorio y automatización personal. Prioriza el procesamiento local y te permite decidir cuándo usar servicios externos.
 
-**Bali Desktop 1.7 — Visual Intelligence.** Activa **Visión** para leer bajo demanda ventanas visibles con UI Automation y, con permisos adicionales, capturar y usar OCR local. [Guía, pruebas y privacidad](docs/VISUAL_INTELLIGENCE_1.7.md)
+![Bali Desktop con Classic, Minimal, Orb y Retro Pixel](docs/images/release-rc1/hero.png)
 
-**Bali Desktop 1.6 — Proactive Intelligence & Voice 2.0.** Bali puede recordar temporalmente el tema de una pregunta, aplicar correcciones aprobadas por contexto y sugerir acciones locales al habilitar sus controles. [Resultados y prueba interactiva](docs/PROACTIVE_VOICE_1.6.md)
+**1.10.1 RC1 · Primera distribución candidata para Windows x64.** [Descargas de GitHub Releases](https://github.com/BalamAlf/bali-desktop/releases/tag/v1.10.1-rc.1)
 
-**Bali Desktop 1.5 — Desktop Control.** Consulta aplicaciones y recursos, analiza temporales y ejecuta rutinas autorizadas desde Bali flotante. Los permisos, alias y el diccionario técnico se administran en **Aplicaciones** y **Sistema**. [Guía, pruebas y limitaciones](docs/DESKTOP_CONTROL_1.5.md)
+## Qué puedes hacer
 
-**Bali Desktop 1.4.1 — Voice & Natural Understanding.** En **Voz**, prueba el micrófono y compara Windows Speech con Whisper Tiny usando una sola captura local. Desde Bali flotante puedes dictar recordatorios y completar el horario en un segundo turno. [Diagnóstico, resultados y prueba interactiva](docs/VOICE_NATURAL_1.4.1.md)
+- Conversar por escrito en **Escribir a Bali**. El editor crece dentro de la misma ventana y conserva el borrador y la sesión al cambiar de aplicación.
+- Hablar con Bali mediante Windows Speech o Whisper local y escuchar respuestas con sincronización labial.
+- Elegir entre Classic, Minimal, Orb y Retro Pixel. Las cuatro apariencias comparten el motor de expresiones, emociones y personalidad adaptativa.
+- Consultar agenda y recordatorios, revisar memoria local, ejecutar herramientas de escritorio y configurar automatizaciones con permisos propios.
+- Leer ventanas mediante UI Automation y OCR de Windows. Usar DeepSeek de forma opcional con credenciales, presupuesto y contexto configurables.
 
-**Bali Desktop 1.3 — Voice Intelligence.** Abre **Inteligencia** para habilitar DeepSeek a petición, guardar la credencial y autorizar la prueba controlada. **Conversar** conserva los comandos locales, añade historial de sesión y voz, y permite aprobar recuerdos. [Guía de voz e inteligencia](docs/VOICE_INTELLIGENCE.md) · [Pruebas](docs/RESULTADOS_VOICE_INTELLIGENCE.md)
+| Conversación flotante | Panel principal |
+| --- | --- |
+| ![Respuesta en el editor flotante](docs/images/release-rc1/floating-chat.png) | ![Inicio de Bali en tema oscuro](docs/images/release-rc1/dashboard-dark.png) |
 
-**Bali Desktop 1.2 — Cognitive Life.** En **Configuración → Vida artificial** puedes valorar iniciativas, consultar predicciones y restablecer asociaciones. En **Agentes** están los tres perfiles iniciales, la comparación acelerada de políticas y la exportación local de resultados. [Aprendizaje cognitivo](docs/APRENDIZAJE_COGNITIVO.md) · [Pruebas y rendimiento](docs/RESULTADOS_COGNITIVE_LIFE.md)
+| Classic | Minimal | Orb | Retro Pixel |
+| --- | --- | --- | --- |
+| ![Classic](docs/images/release-rc1/classic.png) | ![Minimal](docs/images/release-rc1/minimal.png) | ![Orb](docs/images/release-rc1/orb.png) | ![Retro Pixel](docs/images/release-rc1/retro-pixel.png) |
 
-Bali Desktop 1.1 incorpora Adaptive Life. Abre **Configuración → Vida artificial** para consultar necesidades, rasgos, decisiones y hábitos o probar el simulador. Allí puedes ajustar la autonomía y desactivar o restablecer el aprendizaje.
+[Galería de la candidata](docs/RELEASE_GALERIA.md)
 
-Bali es un compañero animado para el escritorio de Windows. Abre [BaliDesktop.exe](dist/BaliDesktop.exe) con doble clic. Requiere Windows x64 con .NET Framework 4.8.1, que está instalado en el equipo de validación.
+## Instalar y empezar
 
-- Arrastra el rostro para moverlo. Haz clic derecho sobre él para abrir los controles.
-- Usa el icono de Bali en la bandeja de Windows para mostrarlo, ocultarlo, cambiar de modo o salir. Si Windows agrupa los iconos, búscalo en el menú de iconos ocultos.
-- En **General** puedes ajustar el tamaño y la opacidad o activar **Ignorar clics en Bali**. Puedes recuperar el control desde **Ignorar clics** en la bandeja.
-- En **Diagnóstico**, selecciona una expresión o pulsa **Reproducir las 15**.
-- En **Habla**, reproduce una frase local y compara la sincronización labial de los dos estilos. [Expressive Voice 1.3.1](docs/EXPRESSIVE_VOICE.md)
-- Haz clic en Bali flotante para hablar y vuelve a hacer clic para cancelar. La bandeja permite hablar con los clics desactivados. [Floating Voice 1.3.2 y prueba interactiva](docs/FLOATING_VOICE.md)
-- Crea recordatorios, consulta pendientes y abre aplicaciones autorizadas desde Bali. [Personal Intelligence 1.4](docs/PERSONAL_INTELLIGENCE.md)
-- En **Configuración → Apariencia**, compara las dos vistas animadas y selecciona **Bali minimalista** o **Bali clásico**. El cambio se ve al momento en el escritorio y se conserva al reiniciar. Los perfiles creados antes de esta actualización comienzan con el estilo minimalista.
-- En **Conversar**, escribe un comando o pulsa uno de los botones de ejemplo. En **Voz** puedes habilitar la escucha y después pulsar **Escuchar un comando**. La compatibilidad depende de los componentes locales de Windows.
+1. Abre [GitHub Releases](https://github.com/BalamAlf/bali-desktop/releases/tag/v1.10.1-rc.1) y descarga el instalador o el ZIP para Windows x64. Comprueba el SHA-256 con el archivo `SHA256SUMS.txt`.
+2. Ejecuta el instalador, o extrae todo el ZIP en una carpeta y abre **BaliDesktop.exe**.
+3. Acerca el cursor a Bali para abrir las acciones de voz, escritura y opciones. Elige una apariencia y concede permisos solo a las herramientas que quieras usar.
+4. Configura DeepSeek si quieres hacer consultas externas. Puedes usar el chat y las herramientas locales antes de configurarlo.
 
-Los ajustes y la memoria están en `%LOCALAPPDATA%\BaliDesktop\estado.json`. Puedes borrar la memoria de interacciones desde **Vida artificial**. El inicio automático está desactivado inicialmente.
+La candidata requiere Windows x64 y .NET Framework 4.8.1. Se verificó en Windows 11 x64. Se recomiendan 4 GB de RAM del equipo y 350 MiB libres para descargar y extraer o instalar. El micrófono es opcional. Las conexiones externas requieren Internet. El ejecutable y el instalador carecen de firma de código. [Instalación, requisitos y recuperación](docs/INSTALLATION.md)
 
-## Compilar y probar
+## Datos y conexiones
 
-Desde PowerShell, en la carpeta del proyecto:
+Bali guarda el perfil en `%LOCALAPPDATA%\BaliDesktop`, también cuando se usa desde el ZIP. El historial del chat permanece en memoria durante la sesión. Los permisos son locales, las credenciales usan DPAPI para el usuario de Windows y las configuraciones de DeepSeek controlan el contexto que puede salir del equipo. [Privacidad](docs/PRIVACY.md)
 
-```powershell
-.\Build.ps1 -Test
-```
+| Integración | Estado comprobado |
+| --- | --- |
+| Windows Speech y Whisper Tiny/Base | Reconocimiento local con audio de prueba. Los idiomas y las voces de Windows dependen del equipo. |
+| DeepSeek | El usuario verificó una respuesta real en una versión previa. En RC1 se usó transporte simulado para verificar el recorrido sin cargos. |
+| Obsidian y archivos de OneDrive | Obsidian verificado con datos sintéticos. OneDrive se limita a carpetas sincronizadas localmente. |
+| GitHub y REST | Lectura acotada y transporte simulado. |
+| MCP | Descubrimiento y transporte probados con datos de prueba. |
+| Outlook / Microsoft Graph | Pendiente de autenticación real. |
 
-El script usa el compilador de Windows y ensambla `dist\BaliDesktop.exe`. Las comprobaciones automatizadas escriben sus resultados en `evidence\unit.txt`.
+[Limitaciones conocidas](docs/KNOWN_LIMITATIONS.md) · [Detalles de las integraciones](docs/PERSONAL_INTEGRATIONS_1.10.md) · [Validación de la distribución](docs/RELEASE_VALIDATION.md)
 
-El repositorio incluye el código, la documentación y las dependencias portátiles de compilación. Los binarios generados, las copias de recuperación locales y la evidencia de cada equipo se excluyen de Git. Los enlaces de los informes a `evidence` se refieren a resultados generados localmente.
+## Desarrollo
 
-[Arquitectura](docs/ARQUITECTURA.md) · [Motor de vida](docs/MOTOR_VIDA_ARTIFICIAL.md) · [Identidad visual](docs/IDENTIDAD_VISUAL.md) · [Estado actual](docs/ESTADO_ACTUAL.md) · [Pruebas](docs/RESULTADOS_PRUEBAS.md) · [Evolución](docs/ROADMAP.md)
+El motor cognitivo y la memoria local son independientes de WPF. Un coordinador conserva los turnos de voz y escritura. Herramientas y automatizaciones aplican autorizaciones en el equipo. Las apariencias comparten el motor de expresiones y los conectores se gestionan desde su propia sección. [Arquitectura](docs/ARQUITECTURA.md) · [Compilación](docs/BUILD.md) · [Dependencias y avisos](installer/THIRD-PARTY.md) · [Cambios](CHANGELOG.md)
+
+La hoja de ruta continúa con **1.10.1 Experience & Quality Recovery**, **1.11 Contextual Memory**, **1.12 Personal Agent**, **1.13 Optimization & Stability** y **2.0 Unified Bali**. [Hoja de ruta](docs/ROADMAP.md)

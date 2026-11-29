@@ -62,11 +62,12 @@ namespace BaliDesktop
             if(manualVoiceEnd && capture!=null) { FinishListening(); return; }
             if(floatingActive || capture!=null || transcription!=null || busyConversation || desktopWork!=null || visualWork!=null || computerWork!=null || speaking || speechPending)
             {
-                CancelConversation();
+                CancelDialogue("voz");
                 SetDialogueStatus(null,"Turno cancelado.");
                 return;
             }
             floatingActive=true;
+            dialogue.Begin("voz",null).Phase=DialoguePhase.Listening;
             followUp=false;
             store.Log("Voz flotante: turno solicitado.");
             if(!StartListening(true)) EndFloating();
@@ -81,12 +82,13 @@ namespace BaliDesktop
         }
         void EndFloating()
         {
-            floatingActive=followUp=false;
+            floatingActive=followUp=false;compactVoiceTurn=false;
             manualVoiceEnd=false;
             floatingRearm=0;
             floatingDetector=null;
             spokenQuestion.Clear();
             ClearDesktopPending("voz");
+            CloseWorkflowApproval("voz");
             if(dictationActive || computerPending!=null)StopComputer(false);
         }
         void FloatingTick(double now)
@@ -152,11 +154,12 @@ namespace BaliDesktop
             else EndFloating();
         }
         bool ContinueVoice()
-        {return settings.Intelligence.ContinuousVoice || ComputerContinuation || VisualAwaitsReply() || DesktopAwaitsAnswer() || spokenQuestion.Active(clock.Elapsed.TotalSeconds) ||
+        {return settings.Intelligence.ContinuousVoice || ComputerContinuation || VisualAwaitsReply() || DesktopAwaitsAnswer() || WorkflowAwaitsAnswer() || spokenQuestion.Active(clock.Elapsed.TotalSeconds) ||
             toolsRouter.AwaitsTime("voz",DateTime.Now) || toolsRouter.AwaitsApproval("voz",DateTime.Now);}
         void RouteFloating(string recognized)
         {
             if(!floatingActive) return;
+            if(Workflows.Normalize(recognized)=="cancela todo"){RouteWorkflow(recognized,true);return;}
             if(TryComputer(recognized,true))return;
             if(TryVisual(recognized,true))return;
             bool technicalClarification=TechnicalSpeech.IsAmbiguousVpn(recognized);
@@ -191,7 +194,8 @@ namespace BaliDesktop
                 { SpeakFloatingNotice("Puedes decir sí, no, cancelar o repetir la pregunta."); return; }
                 spokenQuestion.Clear();
             }
-            if(TryDesktop(recognized,true,true) || TryPersonal(recognized,true)) return;
+            if(TryDesktop(recognized,true,true))return;
+            if(TryConnectorText(recognized,true) || TryPersonal(recognized,true))return;
             if(SpokenQuestion.Normalize(recognized)=="termina la conversación" ||
                 SpokenQuestion.Normalize(recognized)=="cancela conversación")
             {voiceSession.Clear();ReportFloatingFailure("Conversación terminada.");return;}
@@ -251,7 +255,7 @@ namespace BaliDesktop
             { SpeakFloatingNotice("Acabo de consultar esa pregunta."); return; }
             lastOnlineVoiceQuestion=normalized;
             lastOnlineVoiceTime=now;
-            if(settings.Intelligence.AutoOpenVoiceChat)OpenPanel();
+            if(settings.Intelligence.AutoOpenVoiceChat && !compactVoiceTurn)OpenPanel();
             RunOnline(recognized,false,null,true);
         }
         void SpeakFloatingNotice(string text)

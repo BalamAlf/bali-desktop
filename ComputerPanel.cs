@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -190,7 +190,7 @@ namespace BaliDesktop
             if(fromVoice && sttNeedsReview && !clearLocal)
                 AskComputer(toolId,"¿Aplico "+(element!=null?"el cambio en "+element.Name+" dentro de "+window.App:
                     "el cambio de ventana en "+window.App)+"?",run);
-            else RunComputer(toolId,fromVoice?"voz":"texto",key,run);
+            else RunComputer(toolId,fromVoice?"voz":TypedOrigin,key,run);
             return true;
         }
         async void BeginDictation()

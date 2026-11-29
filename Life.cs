@@ -6,7 +6,7 @@ using System.Runtime.Serialization;
 namespace BaliDesktop
 {
     public enum Mode { Libre, Concentrado, Descanso, Interactivo }
-    public enum FaceStyle { Minimalista, Clásico }
+    public enum FaceStyle { Minimalista, Clásico, Orb, RetroPixel }
     public enum Expression { Neutral, Alegría, Curiosidad, Satisfacción, Sorpresa, Confusión, Sueño, Concentración, Picardía, Escucha, Procesamiento, Saludo, Descanso, Aburrimiento, Entusiasmo }
 
     [DataContract]
@@ -30,6 +30,7 @@ namespace BaliDesktop
         [DataMember] public string VoiceName = "";
         [DataMember] public Mode Mode;
         [DataMember] public FaceStyle Appearance = FaceStyle.Minimalista;
+        [DataMember] public ExperienceOptions Experience = new ExperienceOptions();
         [DataMember] public bool Learning = true;
         [DataMember] public double Autonomy = .55, InitiativeCooldown = 75;
         [DataMember] public int Schema;

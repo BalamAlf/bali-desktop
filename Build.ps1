@@ -8,13 +8,16 @@ New-Item -ItemType Directory -Force -Path $dist | Out-Null
 $exe = Join-Path $dist 'BaliDesktop.exe'
 $references = @('System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll','System.Runtime.Serialization.dll','System.Xml.dll','System.IO.Compression.dll','System.Net.Http.dll','System.Security.dll','System.Web.Extensions.dll','System.Xaml.dll','Microsoft.VisualBasic.dll','Microsoft.CSharp.dll',
     'WPF\WindowsBase.dll','WPF\PresentationCore.dll','WPF\PresentationFramework.dll','WPF\System.Speech.dll',
-    'WPF\UIAutomationClient.dll','WPF\UIAutomationTypes.dll','System.Runtime.WindowsRuntime.dll')
+    'WPF\UIAutomationClient.dll','WPF\UIAutomationTypes.dll','WPF\UIAutomationProvider.dll','System.Runtime.WindowsRuntime.dll')
 $refs = $references | ForEach-Object { '/reference:'+(Join-Path $framework $_) }
 $metadata=Join-Path $env:WINDIR 'System32\WinMetadata'
 $refs += @('Foundation','Media','Globalization','Graphics','Storage') | ForEach-Object { '/reference:'+(Join-Path $metadata ('Windows.'+$_+'.winmd')) }
 $refs += '/reference:'+(Join-Path $env:WINDIR 'Microsoft.NET\assembly\GAC_MSIL\System.Runtime\v4.0_4.0.0.0__b03f5f7f11d50a3a\System.Runtime.dll')
 $source = Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' | ForEach-Object FullName
-& $compiler /nologo /warn:4 /optimize+ /target:winexe /platform:x64 "/out:$exe" "/win32manifest:$PSScriptRoot\Bali.manifest" @refs @source
+$icon = Join-Path $PSScriptRoot 'installer\BaliDesktop.ico'
+[string[]]$iconOption = @()
+if (Test-Path -LiteralPath $icon) { $iconOption += "/win32icon:$icon" }
+& $compiler /nologo /warn:4 /optimize+ /target:winexe /platform:x64 "/out:$exe" "/win32manifest:$PSScriptRoot\Bali.manifest" @iconOption @refs @source
 if ($LASTEXITCODE -ne 0) { throw "La compilación falló ($LASTEXITCODE)." }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $vendor=Join-Path $PSScriptRoot 'vendor'

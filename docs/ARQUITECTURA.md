@@ -1,5 +1,7 @@
 ﻿# Arquitectura
 
+En 1.10.1 RC1, `DialogueTurns.cs` conserva estado y cancelación por origen. `CompactChat.cs` y `FloatingInteraction.cs` presentan la sesión compartida en el editor flotante. `Workflows.cs` y la integración de automatizaciones aplican autorizaciones a los pasos locales. `Connectors.cs` y `ConnectorFence.cs` gestionan los alcances y la revocación persistente. El perfil y las credenciales se guardan fuera de la instalación.
+
 **Voice Intelligence 1.3** separa comandos locales, contexto autorizado, proveedor HTTP asíncrono, salida de voz y audio local. Los archivos de memoria conversacional, credencial DPAPI y consumo son independientes del perfil cognitivo.
 
 **Cognitive.cs** integra estimación incremental, motivaciones y resultados con el motor existente. **Agents.cs** ejecuta perfiles separados en un reloj virtual, y **AgentPanel.cs** presenta la comparación y exporta los resultados. El esquema 2 conserva una copia de entrada `estado.1.1.json`.

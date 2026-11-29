@@ -135,10 +135,12 @@ namespace BaliDesktop
             return dpi == 0 ? 1 : dpi/96.0;
         }
         public static System.Drawing.Point Position(IntPtr window)
+        { return Bounds(window).Location; }
+        internal static System.Drawing.Rectangle Bounds(IntPtr window)
         {
             Rect rect;
             GetWindowRect(window,out rect);
-            return new System.Drawing.Point(rect.Left,rect.Top);
+            return System.Drawing.Rectangle.FromLTRB(rect.Left,rect.Top,rect.Right,rect.Bottom);
         }
         public static System.Drawing.Point Clamp(System.Drawing.Point point, int size)
         {
@@ -151,6 +153,10 @@ namespace BaliDesktop
             point = Clamp(point,size);
             SetWindowPos(window,IntPtr.Zero,point.X,point.Y,0,0,0x15);
         }
+        internal static void PlaceWindow(IntPtr window,System.Drawing.Point point,int width,int height)
+        {SetWindowPos(window,IntPtr.Zero,point.X,point.Y,width,height,0x14);}
+        internal static void MoveWindow(IntPtr window,System.Drawing.Point point)
+        {SetWindowPos(window,IntPtr.Zero,point.X,point.Y,0,0,0x15);}
     }
 
 }

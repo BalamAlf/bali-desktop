@@ -48,7 +48,7 @@ namespace BaliDesktop
         public string Scope, Method, Text, Limitation;
         public string[] Controls=new string[0];
         public VisualElement[] Elements=new VisualElement[0];
-        public bool Protected;
+        public bool Protected, Modal;
         public TimeSpan WindowTime, AccessibleTime, CaptureTime, OcrTime;
         public System.Windows.Media.Imaging.BitmapSource Preview;
         public bool Valid(DateTime now){return now>=Observed && now-Observed<TimeSpan.FromMinutes(2);}
@@ -115,13 +115,15 @@ namespace BaliDesktop
             else if(text.Length>0)result="En "+(context.Window==null?"el área seleccionada":context.Window.App)+" pude leer: "+Short(text,340);
             else if(context.Controls.Length>0)result="Identifiqué estos controles: "+String.Join(", ",context.Controls.Take(7))+".";
             else result="No pude extraer texto legible de esta observación.";
+            if(context.Modal)result="La aplicación muestra un cuadro de diálogo modal. "+result;
             var layout=context.Elements.Where(x=>x.Kind=="Button" || x.Kind=="TabItem" || x.Kind=="Edit" || x.Kind=="MenuItem").Take(5).ToArray();
             if(layout.Length>0 && context.Window!=null)
             {
                 var area=context.Window.Bounds;
                 result+=" Controles visibles: "+String.Join(", ",layout.Select(x=>x.Name+
                     (x.Bounds.Left+x.Bounds.Width/2<area.Left+area.Width/2?" a la izquierda":" a la derecha")+
-                    (x.Bounds.Top+x.Bounds.Height/2<area.Top+area.Height/2?" arriba":" abajo")))+".";
+                    (x.Bounds.Top+x.Bounds.Height/2<area.Top+area.Height/2?" arriba":" abajo")+
+                    (!x.Enabled?" (deshabilitado)":x.State=="seleccionado"?" (seleccionado)":"")))+".";
             }
             return result+(context.Method.Contains("OCR")?" El OCR puede confundir caracteres o alterar el orden.":"")+
                 (String.IsNullOrWhiteSpace(context.Limitation)?"":" "+context.Limitation);

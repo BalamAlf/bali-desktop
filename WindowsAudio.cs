@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -196,6 +196,7 @@ namespace BaliDesktop
         static readonly string[] NoVoices=new string[0];
         public Voice() {}
         public string[] DesktopVocabulary=new string[0];
+        internal bool IncludeWorkflowVocabulary=true;
         public bool CanListen { get { Inspect(); return recognizer!=null; } }
         public string Status { get { Inspect(); return recognizer==null?"Reconocimiento de Windows en español no disponible":"Reconocimiento local "+recognizer.Culture.Name; } }
         void Inspect()
@@ -288,7 +289,8 @@ namespace BaliDesktop
                         new[]{"termina el dictado","cancela el dictado","corrige la última palabra","agrega un punto y aparte","selecciona el último párrafo","copia el borrador","pega en el borrador"}:
                         LocalConversationProvider.Commands.Concat(LocalConversationProvider.ContextCommands)
                         .Concat(LocalConversationProvider.ControlCommands)
-                        .Concat(TechnicalSpeech.Phrases).Concat(DesktopVocabulary).Distinct(StringComparer.OrdinalIgnoreCase)
+                        .Concat(TechnicalSpeech.Phrases).Concat(IncludeWorkflowVocabulary?Workflows.VoicePhrases:new string[0])
+                        .Concat(DesktopVocabulary).Distinct(StringComparer.OrdinalIgnoreCase)
                         .Concat(new[]{"Bali cuánta energía tienes","cuánta energía tienes","cuánta energía tienes Bali",
                             "Bali abre calculadora","abre calculadora","Bali abre explorador","abre explorador",
                             "hola","Bali hola","qué tengo hoy","Bali qué tengo hoy","hola qué tengo hoy","hola y qué tengo hoy",

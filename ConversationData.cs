@@ -88,12 +88,19 @@ namespace BaliDesktop
     sealed class CredentialVault
     {
         readonly string path;
-        static readonly byte[] entropy=Encoding.UTF8.GetBytes("Bali Desktop / DeepSeek / v1");
-        public CredentialVault(string folder) { path=Path.Combine(folder,"deepseek.dpapi"); }
+        readonly byte[] entropy;
+        readonly int maxLength;
+        public CredentialVault(string folder,string connector=null)
+        {
+            if(connector!=null && !Regex.IsMatch(connector,@"^[a-z][a-z0-9-]{0,35}$"))throw new ArgumentException("Conector inválido.");
+            path=Path.Combine(folder,connector==null?"deepseek.dpapi":"conexion-"+connector+".dpapi");
+            entropy=Encoding.UTF8.GetBytes(connector==null?"Bali Desktop / DeepSeek / v1":"Bali Desktop / Conexión / "+connector);
+            maxLength=connector==null?256:8192;
+        }
         public bool Exists { get { return File.Exists(path); } }
         public void Store(string secret)
         {
-            if(String.IsNullOrWhiteSpace(secret) || secret.Length<12 || secret.Length>256 ||
+            if(String.IsNullOrWhiteSpace(secret) || secret.Length<12 || secret.Length>maxLength ||
                 secret.Any(c=>c<33 || c>126)) throw new InvalidOperationException("Formato de credencial no válido.");
             var bytes=Encoding.UTF8.GetBytes(secret);
             try { LocalJson.WriteBytes(path,ProtectedData.Protect(bytes,entropy,DataProtectionScope.CurrentUser)); }

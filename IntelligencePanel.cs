@@ -142,7 +142,8 @@ namespace BaliDesktop
         void MemoryDialog(string draft)
         {
             var dialog=new Window { Title="Memoria conversacional",Width=540,Height=590,Owner=panel,
-                Background=surface,Foreground=ink,WindowStartupLocation=WindowStartupLocation.CenterOwner };
+                Background=surface,Foreground=ink,WindowStartupLocation=WindowStartupLocation.CenterOwner,
+                Resources=ExperienceResources(ink,surface,button) };
             var body=new StackPanel { Margin=new Thickness(18) };
             dialog.Content=new ScrollViewer { Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
             var list=new ComboBox { MinWidth=300,Margin=new Thickness(0,5,0,10) };

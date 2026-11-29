@@ -25,6 +25,7 @@ namespace BaliDesktop
         public double X { get { return lookX; } }
         public double Y { get { return lookY; } }
         public double Breath { get { return Math.Sin(time*1.75); } }
+        internal Expression Expression {get;private set;}
         public double Blink
         {
             get
@@ -35,6 +36,7 @@ namespace BaliDesktop
         }
         public void Tick(double dt, Expression expression, double x, double y, bool tracking, bool quiet)
         {
+            Expression=expression;
             time += dt;
             if (time > blinkAt + .25) blinkAt = time + 2.7 + random.NextDouble()*(quiet ? 11 : 5);
             var target = Poses[(int)expression];
@@ -46,7 +48,7 @@ namespace BaliDesktop
         }
     }
 
-    public sealed class Face : FrameworkElement
+    public sealed partial class Face : FrameworkElement
     {
         readonly BaliExpressionEngine engine;
         static readonly Brush Shell = Gradient("#264766","#091829",65);
@@ -99,6 +101,12 @@ namespace BaliDesktop
             if (scale <= 0) return;
             dc.PushTransform(new TranslateTransform((ActualWidth-220*scale)/2,(ActualHeight-220*scale)/2));
             dc.PushTransform(new ScaleTransform(scale,scale));
+            if(style==FaceStyle.Orb || style==FaceStyle.RetroPixel)
+            {
+                if(style==FaceStyle.Orb)DrawOrb(dc);else DrawPixel(dc);
+                dc.Pop();dc.Pop();
+                return;
+            }
             if (style == FaceStyle.Minimalista)
             {
                 DrawMinimal(dc);

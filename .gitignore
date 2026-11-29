@@ -1,6 +1,14 @@
 /dist/
 /evidence/
 /recovery/
+/bin/
+/docs/auditoria-1.10/
+/docs/images/*
+!/docs/images/release-rc1/
+/docs/RC1_*.md
+/docs/CONVERSACION_FLOTANTE_1.10.1.md
+/docs/CORRECCION_CONVERSACION_FLOTANTE_1.10.1.md
+/docs/INTERACCION_FLOTANTE_1.10.1.md
 /.vs/
 /.vscode/
 **/obj/
@@ -19,3 +27,5 @@ consumo-deepseek.json
 recuerdos-conversacionales.json
 vision.json
 /vendor/speech/whisper-bin-x64.zip
+automatizaciones.json*
+conexiones.json*

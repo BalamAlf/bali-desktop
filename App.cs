@@ -35,6 +35,9 @@ namespace BaliDesktop
         bool openLipLab;
         bool lipValidation;
         bool floatingValidation;
+        bool workflowValidation;
+        bool experienceValidation;
+        bool rcValidation;
         bool personalValidation, testCalculator;
         bool voiceValidation;
         bool agentValidation;
@@ -63,22 +66,30 @@ namespace BaliDesktop
                 if (args.Length > 1 && args[0] == "--speech-timing") return SpeechTimingProbe.Run(args[1]);
                 if (args.Length > 1 && args[0] == "--floating-input") return Tests.FloatingInput(args[1]);
                 if (args.Length > 1 && args[0] == "--stt-compare") return SpeechBenchmark.Run(args[1]);
+                if (args.Length > 1 && args[0] == "--workflow-voice") return SpeechBenchmark.CompareWorkflow(args[1]);
+                if (args.Length > 1 && args[0] == "--rc1-voice") return SpeechBenchmark.CompareWorkflow(args[1],true);
                 if (args.Length > 1 && args[0] == "--desktop-check") return Tests.DesktopEvidence(args[1]);
                 if (args.Length > 1 && args[0] == "--desktop-approval-check") return SpeechBenchmark.Approval(args[1]);
                 if (args.Length > 1 && args[0] == "--visual-check") return Tests.VisualEvidence(args[1]);
                 if (args.Length > 1 && args[0] == "--visual-speech-check") return SpeechBenchmark.Vision(args[1]);
                 if (args.Length > 1 && args[0] == "--visual-fixture") return Tests.VisualFixture(args[1]);
                 if (args.Length > 1 && args[0] == "--computer-check") return Tests.ComputerEvidence(args[1]);
+                if (args.Length > 1 && args[0] == "--workflow-real") return Tests.WorkflowEvidence(args[1]);
                 if (args.Length > 1 && args[0] == "--computer-fixture") return Tests.ComputerFixture(args[1]);
                 if (args.Length > 1 && args[0] == "--pdf-text") return PersonalDocuments.PdfWorker(args[1]);
-                bool validate = args.Length > 1 && (args[0] == "--validate" || args[0] == "--restart-test" || args[0]=="--agent-check" || args[0]=="--voice-ui-check" || args[0]=="--lips-check" || args[0]=="--floating-check" || args[0]=="--personal-check");
+                bool validate = args.Length > 1 && (args[0] == "--validate" || args[0] == "--restart-test" || args[0]=="--agent-check" || args[0]=="--voice-ui-check" || args[0]=="--lips-check" || args[0]=="--floating-check" || args[0]=="--personal-check" || args[0]=="--workflow-check" || args[0]=="--experience-check" || args[0]=="--rc1-check" || args[0]=="--smart-check" || args[0]=="--compact-send-check");
                 bool owner;
-                using (var mutex = new Mutex(true,@"Local\BaliDesktop",out owner))
+                using (var mutex = new Mutex(true,validate?@"Local\BaliDesktop.Validation":@"Local\BaliDesktop",out owner))
                 {
                     if (!owner && !validate) return 0;
                     string path = validate ? args[1] : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BaliDesktop");
                     var app = new BaliApp(new Store(path));
                     app.floatingValidation=validate && args[0]=="--floating-check";
+                    app.workflowValidation=validate && args[0]=="--workflow-check";
+                    app.experienceValidation=validate && args[0]=="--experience-check";
+                    app.rcValidation=validate && args[0]=="--rc1-check";
+                    app.smartValidation=validate && args[0]=="--smart-check";
+                    app.compactSendValidation=validate && args[0]=="--compact-send-check";
                     app.personalValidation=validate && args[0]=="--personal-check";
                     app.testCalculator=app.personalValidation && args.Contains("--calculator-check");
                     app.openLab=args.Contains("--lab");
@@ -111,6 +122,7 @@ namespace BaliDesktop
             lips.Smoothness=settings.Intelligence.LipSmoothness;
             lips.Intensity=settings.Intelligence.LipIntensity;
             life = new BaliLifeEngine(settings,Environment.TickCount);
+            settings.Experience=settings.Experience??new ExperienceOptions();
             life.Begin(DateTime.UtcNow,life.Profile.OriginalUnknown);
             voice = new Voice();
             windowsStt=new WindowsRecognizer(voice);
@@ -118,9 +130,11 @@ namespace BaliDesktop
             InitIntelligence();
             InitPersonal();
             InitDesktop();
+            InitWorkflows();
             InitVision();
             InitComputer();
-            face = new Face(expressions,settings.Appearance);
+            InitConnections();
+            face = new Face(expressions,settings.Appearance){Options=settings.Experience};
             pet = new Window { Title="Bali", Content=face, AllowsTransparency=true, Background=System.Windows.Media.Brushes.Transparent,
                 WindowStyle=WindowStyle.None, ResizeMode=ResizeMode.NoResize, ShowInTaskbar=false, ShowActivated=false };
             pet.SourceInitialized += (s,a) =>
@@ -132,18 +146,20 @@ namespace BaliDesktop
             pet.PreviewMouseMove += PetMove;
             pet.PreviewMouseLeftButtonUp += PetRelease;
             pet.MouseLeave += (s,a)=>petPress=null;
-            pet.MouseRightButtonUp += (s,a) => OpenPanel();
+            pet.MouseRightButtonUp += (s,a) => OpenPetMenu();
             pet.Closing += (s,a) => { if (!closing) { a.Cancel=true; HidePet(); } };
             Apply();
             pet.Show();
             if (settings.X == int.MinValue) Home();
             else Place(new Drawing.Point(settings.X,settings.Y));
+            InitializeFloatingInteraction();
             RenderTray();
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += DisplayChanged;
+            Microsoft.Win32.SystemEvents.PowerModeChanged += WorkflowPowerChanged;
             timer.Tick += Tick;
             timer.Interval = TimeSpan.FromMilliseconds(33);
             timer.Start();
-            store.Log("Bali Desktop 1.8 · inicio local");
+            store.Log("Bali Desktop 1.10.1 RC1 · inicio local");
             if (openLipLab) OpenPanel(LipTab);
             else if (openIntelligence) OpenPanel(IntelligenceTab);
             else if (openAgents) OpenPanel(AgentsTab);
@@ -174,9 +190,11 @@ namespace BaliDesktop
             if(!petPress.HasValue || e.LeftButton!=MouseButtonState.Pressed || !MovedFromPress(petPress.Value)) return;
             petPress=null;
             dragging = true;
+            HideFloatingActions();
             try { pet.DragMove(); } catch (InvalidOperationException) { }
             finally { dragging=false; }
             Place(Desktop.Position(handle));
+            RefreshFloatingPreferences();
             Save();
         }
         void PetRelease(object sender,MouseButtonEventArgs e)
@@ -190,7 +208,7 @@ namespace BaliDesktop
         void Interact(bool surprise) { life.Interact(DateTime.UtcNow,surprise); }
         void Apply()
         {
-            pet.Width = pet.Height = settings.Size;
+            pet.Width = pet.Height =settings.Experience.CompactPet?Math.Min(150,settings.Size):settings.Size;
             pet.Opacity = settings.Opacity;
             pet.Topmost = settings.Top;
             if (handle != IntPtr.Zero)
@@ -199,14 +217,14 @@ namespace BaliDesktop
                 Place(Desktop.Position(handle));
             }
         }
-        int PixelSize { get { return (int)Math.Ceiling(settings.Size*Desktop.Scale(handle)); } }
-        void Place(Drawing.Point point) { Desktop.Place(handle,point,PixelSize); }
+        int PixelSize { get { return (int)Math.Ceiling((settings.Experience.CompactPet?Math.Min(150,settings.Size):settings.Size)*Desktop.Scale(handle)); } }
+        void Place(Drawing.Point point) { Desktop.Place(handle,point,PixelSize);PositionFloatingInteraction(); }
         void Home()
         {
             var area = Forms.Screen.FromPoint(Forms.Cursor.Position).WorkingArea;
             Place(new Drawing.Point(area.Right-PixelSize-26,area.Bottom-PixelSize-16));
         }
-        void HidePet() { if(floatingActive) CancelConversation(); life.InterruptInitiative(DateTime.UtcNow); userHidden=true; destination=null; pet.Hide(); }
+        void HidePet() { if(floatingActive) CancelDialogue("voz"); life.InterruptInitiative(DateTime.UtcNow); userHidden=true; destination=null; pet.Hide(); }
         void ShowPet() { userHidden=false; if (!pet.IsVisible) pet.Show(); Place(Desktop.Position(handle)); }
         void ChangeMode(Mode mode)
         {
@@ -241,13 +259,14 @@ namespace BaliDesktop
             bool near = x*x+y*y < 1;
             if (now-lastLife>=.45)
             {
+                SampleFloatingProximity(cursor);
                 double idle=Desktop.Idle();
                 bool autoHide=settings.Mode==Mode.Descanso && settings.AutoHide && idle>35;
                 if (!userHidden && autoHide && pet.IsVisible) pet.Hide();
                 if (!userHidden && !autoHide && !pet.IsVisible) ShowPet();
                 life.Tick(now-lastLife>5?0:now-lastLife,idle,near,pet.IsVisible,DateTime.UtcNow);
                 lastLife=now;
-                if (life.MoveRequested && !dragging)
+                if (life.MoveRequested && !dragging && !settings.Experience.ReduceMotion)
                     destination=Desktop.Clamp(new Drawing.Point(position.X+(position.X>cursor.X?46:-46),position.Y-24),size);
             }
             bool quiet = settings.Mode == Mode.Concentrado || settings.Mode == Mode.Descanso ||
@@ -277,7 +296,7 @@ namespace BaliDesktop
                     else preview=null;
                 }
                 double gaze=speaking?.48:1;
-                expressions.Tick(Math.Min(.15,dt),preview ?? DialogueExpression(),gaze*Math.Max(-1,Math.Min(1,x)),gaze*Math.Max(-1,Math.Min(1,y)),near && !quiet && !preview.HasValue,quiet && !preview.HasValue);
+                expressions.Tick(Math.Min(.15,dt)*(settings.Experience.ReduceMotion?.35:settings.Experience.Speed),preview ?? DialogueExpression(),gaze*Math.Max(-1,Math.Min(1,x)),gaze*Math.Max(-1,Math.Min(1,y)),near && !quiet && !preview.HasValue,quiet && !preview.HasValue);
                 if (pet.IsVisible) face.InvalidateVisual();
                 if (galleryVisible) gallery.InvalidateVisual();
                 if (appearanceVisible)
@@ -320,7 +339,9 @@ namespace BaliDesktop
             var menu=new Forms.ContextMenuStrip();
             AddTray(menu,"Mostrar Bali",ShowPet);
             AddTray(menu,"Ocultar Bali",HidePet);
-            AddTray(menu,"Conversar",()=>OpenPanel());
+            AddTray(menu,"Escribir a Bali",OpenFloatingWriting);
+            AddTray(menu,"Acciones de Bali",FocusFloatingActions);
+            AddTray(menu,"Abrir panel principal",()=>OpenPanel());
             menu.Items.Add(new Forms.ToolStripSeparator());
             foreach (Mode mode in Enum.GetValues(typeof(Mode))) { var captured=mode; AddTray(menu,"Modo "+mode.ToString().ToLowerInvariant(),()=>ChangeMode(captured)); }
             menu.Items.Add(new Forms.ToolStripSeparator());
@@ -338,7 +359,7 @@ namespace BaliDesktop
             AddTray(menu,"Leer ventana actual",ReadVisualFromTray);
             menu.Opening+=(s,e)=>RememberVisualForeground();
             AddTray(menu,"Control de escritorio",()=>OpenPanel(ComputerTab));
-            AddTray(menu,"Detener control o dictado",()=>{StopComputer(false);CancelConversation();});
+            AddTray(menu,"Detener control o dictado",()=>{StopComputer(false);if(floatingActive)CancelDialogue("voz");});
             AddTray(menu,"Demostración de voz",()=>OpenPanel(LipTab));
             AddTray(menu,"Hablar con Bali / cancelar turno",()=>{ if(!pet.IsVisible) ShowPet(); ToggleFloatingVoice(); });
             var manualVoice=new Forms.ToolStripMenuItem("Iniciar escucha manual");
@@ -353,18 +374,44 @@ namespace BaliDesktop
             }
             menu.Opening+=(s,e)=>reaction.Enabled=life.PendingInitiative!=null;
             menu.Items.Add(reaction);
+            AddTray(menu,"Detener automatizaciones",StopAllWorkflows);
+            AddTray(menu,"Automatizaciones",()=>OpenPanel(ComputerTab+1));
             AddTray(menu,"Salir",()=>{ life.InterruptInitiative(DateTime.UtcNow); Save(); Shutdown(); });
+            OrganizeTray(menu);
             tray=new Forms.NotifyIcon { Icon=icon, Text="Bali Desktop", ContextMenuStrip=menu, Visible=true };
             tray.DoubleClick += (s,e)=>OpenPanel();
         }
         static void AddTray(Forms.ContextMenuStrip menu,string caption,Action action) { menu.Items.Add(caption,null,(s,e)=>action()); }
+        static void OrganizeTray(Forms.ContextMenuStrip menu)
+        {
+            var original=menu.Items.OfType<Forms.ToolStripMenuItem>().ToArray();
+            menu.Items.Clear();
+            Func<string,Forms.ToolStripMenuItem> find=label=>original.First(x=>x.Text==label);
+            foreach(var caption in new[]{"Hablar con Bali / cancelar turno","Escribir a Bali","Abrir panel principal","Agenda","Automatizaciones"})
+                menu.Items.Add(find(caption));
+            foreach(var group in new[]{"Modo","Escritorio","Más opciones"})
+            {
+                var branch=new Forms.ToolStripMenuItem(group);menu.Items.Add(branch);
+                foreach(var item in original.Where(x=>x.Owner==null && x.Text!="Salir"))
+                {
+                    bool mode=item.Text.StartsWith("Modo ",StringComparison.Ordinal);
+                    bool desktop=new[]{"Sistema","Visión","Leer ventana actual","Control de escritorio","Detener control o dictado"}.Contains(item.Text);
+                    if(group=="Modo" && mode || group=="Escritorio" && desktop || group=="Más opciones" && !mode && !desktop)
+                        branch.DropDownItems.Add(item);
+                }
+            }
+            menu.Items.Add(find("Salir"));
+        }
         protected override void OnExit(ExitEventArgs e)
         {
             closing=true;
+            if(connectorRegistry!=null)foreach(var cancellation in connectorRunning.Values.ToArray())cancellation.Cancel();
             if(catalogWork!=null)catalogWork.Cancel();
+            if(workflowCancellation!=null)workflowCancellation.Cancel();
             timer.Stop();
             CancelConversation();
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= DisplayChanged;
+            Microsoft.Win32.SystemEvents.PowerModeChanged -= WorkflowPowerChanged;
             if (handle != IntPtr.Zero && WinAlive) Save();
             if (tray != null) { tray.Visible=false; tray.ContextMenuStrip.Dispose(); tray.Dispose(); }
             if (icon != null) icon.Dispose();

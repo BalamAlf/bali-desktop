@@ -255,7 +255,10 @@ namespace BaliDesktop
             return edits+second.Length-j<=1;
         }
         public static string Launch(DesktopApp app,DesktopPermission permission)
+        {bool accepted;return Launch(app,permission,out accepted);}
+        public static string Launch(DesktopApp app,DesktopPermission permission,out bool accepted)
         {
+            accepted=false;
             if(permission==null || permission.Excluded)return "La aplicación requiere autorización en Aplicaciones.";
             if(app.Packaged)
             {
@@ -265,6 +268,7 @@ namespace BaliDesktop
                 {
                     uint pid;
                     int status=((ActivationManager)manager).ActivateApplication(app.Id,null,0,out pid);
+                    accepted=status>=0 && pid>0;
                     return status<0?"Windows no pudo activar "+app.Name+". Comprueba si sigue instalada.":
                         "Windows activó "+app.Name+".";
                 }
@@ -277,9 +281,12 @@ namespace BaliDesktop
             {
                 if(Convert.ToBase64String(sha.ComputeHash(binary))!=permission.Hash)
                     return "La aplicación cambió. Revísala y vuelve a autorizarla en Aplicaciones.";
-                if(Running(app).Length>0)return app.Name+" ya tiene una ventana abierta.";
+                if(Running(app).Length>0){accepted=true;return app.Name+" ya tiene una ventana abierta.";}
                 using(var process=Process.Start(new ProcessStartInfo(app.Path){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(app.Path)}))
+                {
+                    accepted=process!=null;
                     return process==null?"Windows no devolvió un proceso.":"Windows inició el proceso de "+app.Name+".";
+                }
             }
         }
         public static bool CanClose(string path,string own)

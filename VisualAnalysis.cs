@@ -40,6 +40,7 @@ namespace BaliDesktop
                     result.Text=VisualText.LocalDisplay(accessible.Text);
                     result.Controls=accessible.Controls.Select(VisualText.LocalDisplay).Where(x=>x.Length>0).ToArray();
                     result.Elements=accessible.Elements;
+                    result.Modal=accessible.Modal;
                     result.Method="Windows UI Automation";
                     if(accessible.Incomplete)result.Limitation="La lectura accesible fue parcial.";
                 }

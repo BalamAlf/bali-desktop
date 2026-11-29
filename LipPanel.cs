@@ -59,7 +59,8 @@ namespace BaliDesktop
         }
         Expression DialogueExpression()
         {
-            if(speechPending) return Expression.Procesamiento;
+            if(capture!=null) return Expression.Escucha;
+            if(busyConversation || transcription!=null || speechPending) return Expression.Procesamiento;
             if(lips.Paused) return Expression.Escucha;
             if(!speaking) return life.Current;
             switch(life.Current)

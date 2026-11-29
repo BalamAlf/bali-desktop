@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -35,7 +35,7 @@ namespace BaliDesktop
         string desktopProfile;
         Func<CancellationToken,string> desktopPending;
         string desktopPendingTool, desktopPendingOrigin;
-        string desktopPendingApp;
+        string desktopPendingApp, desktopPendingDescription;
         DateTime desktopExpires;
         DesktopApp[] desktopChoices;
         string desktopChoiceOrigin, desktopChoiceAction;
@@ -56,6 +56,7 @@ namespace BaliDesktop
         {
             if(now>=nextCatalog && catalogWork==null && desktopWork==null && !floatingActive && !speaking)
             {nextCatalog=now+1800; RefreshDesktopCatalog();}
+            WorkflowTick(now);
             ProactiveTick(now);
         }
         async void RefreshDesktopCatalog(Action<string> result=null)
@@ -90,7 +91,7 @@ namespace BaliDesktop
             voice.DesktopVocabulary=desktopApps.Where(x=>
                     (!x.Portable || Permission(x)!=null) && (Permission(x)==null || !Permission(x).Excluded))
                 .SelectMany(x=>new[]{x.Name,x.Alias}).Where(x=>!String.IsNullOrWhiteSpace(x) && x.Length<=80)
-                .Distinct(StringComparer.OrdinalIgnoreCase).Take(100).Select(x=>"abre "+x).ToArray();
+                .Distinct(StringComparer.OrdinalIgnoreCase).Take(100).Select(x=>"abre "+x).Concat((workflows==null?Enumerable.Empty<string>():workflows.Routines.Where(r=>!r.Disabled).SelectMany(r=>new[]{r.Name,r.Alias})).Concat(desktopConfig.Routines.Select(r=>r.Name)).Where(x=>!String.IsNullOrWhiteSpace(x)).Take(100).Select(x=>"ejecuta la rutina "+x)).ToArray();
         }
         DesktopApp[] VisibleDesktopApps()
         {
@@ -115,7 +116,7 @@ namespace BaliDesktop
         {
             lastSpoken=text;
             AddLine("assistant",text,true);RefreshTranscript();SetDialogueStatus(null,text);
-            if((floating && floatingActive) || (!floating && settings.Voice))Play(text);
+            if((floating && floatingActive) || (!floating && TextVoiceEnabled))Play(text);
         }
         void ClearDesktopPending(string origin=null)
         {
@@ -138,9 +139,11 @@ namespace BaliDesktop
         }
         string AskDesktop(string tool,string prompt,string origin,Func<CancellationToken,string> action,string appName=null)
         {
+            if(desktopPending!=null && desktopPendingOrigin!=origin && DateTime.UtcNow<desktopExpires)
+                return "Hay una confirmación pendiente en otro canal.";
             ClearDesktopPending();
             desktopPendingTool=tool;desktopPendingOrigin=origin;desktopPending=action;desktopExpires=DateTime.UtcNow.AddSeconds(35);
-            desktopPendingApp=appName;
+            desktopPendingApp=appName;desktopPendingDescription=prompt;
             toolsRouter.Audit(tool,origin,"pendiente","confirmación");
             return prompt+(appName!=null?" Di sí o no.":" Di sí o cancela.");
         }
@@ -153,21 +156,23 @@ namespace BaliDesktop
             {reply("Esa operación ya se solicitó hace unos segundos.");return;}
             if(key!=null){desktopLastKey=key;desktopLastTime=DateTime.UtcNow;}
             var cancel=new CancellationTokenSource();desktopWork=cancel;
+            var owner=routedTurn??dialogue.Find(origin);if(owner!=null){owner.Own(cancel,tool);owner.Phase=DialoguePhase.Executing;}
             life.Cue(Expression.Procesamiento,10,9);
             string message;
             try{message=await Task.Run(()=>action(cancel.Token),cancel.Token);}
             catch(OperationCanceledException){message="Operación cancelada.";}
             catch(Exception ex){store.Log("Control de escritorio · "+tool+" · "+ex.GetType().Name);message="Windows no pudo completar la operación.";}
-            finally{desktopWork=null;life.ReleaseVisualCue();cancel.Dispose();}
+            finally{desktopWork=null;life.ReleaseVisualCue();if(owner!=null){owner.Release(cancel);if(owner.Phase!=DialoguePhase.Cancelled)owner.Phase=DialoguePhase.Complete;}cancel.Dispose();}
             toolsRouter.Audit(tool,origin,confirmed?"confirmada":"autorizada",message.StartsWith("Windows no pudo",StringComparison.Ordinal)?"error":"finalizada");
             reply(message);
             if(origin=="voz" && floatingActive && !speaking && !speechPending)EndFloating();
         }
         bool TryDesktop(string input,bool floating,bool normalized=false)
         {
-            string origin=floating?"voz":"texto";
+            string origin=floating?"voz":TypedOrigin;
             string text=Regex.Replace((input??"").Trim(' ','¿','?','¡','!','.'),@"^bali[,\s]+","",RegexOptions.IgnoreCase);
             if(!normalized)text=TechnicalSpeech.Normalize(text,desktopConfig.Words);
+            if(Workflows.Normalize(text)=="cancela todo")return RouteWorkflow(text,floating);
             if(TryProactiveReply(text,floating))return true;
             var decision=SpokenQuestion.DesktopAnswer(text);
             if(origin==desktopPendingOrigin && SpokenQuestion.NamesAppToAuthorize(text,desktopPendingApp))decision=SpokenReply.Yes;
@@ -194,6 +199,7 @@ namespace BaliDesktop
                     return true;
                 }
             }
+            if(RouteWorkflow(text,floating))return true;
             var lower=SpokenQuestion.Normalize(text);
             if(desktopChoices!=null && desktopChoiceOrigin==origin && DateTime.UtcNow<desktopExpires)
             {
@@ -347,7 +353,7 @@ namespace BaliDesktop
             token.ThrowIfCancellationRequested();
             return permission==null?"La autorización cambió. Vuelve a solicitar la apertura.":DesktopCatalog.Launch(app,permission);
         }
-        static string OpenDesktopFolder(string path)
+        internal static string OpenDesktopFolder(string path)
         {
             if(!Directory.Exists(path) || !DesktopPaths.Local(path))return "No se encontró una carpeta local válida.";
             using(var process=Process.Start(new ProcessStartInfo(path){UseShellExecute=true}))
