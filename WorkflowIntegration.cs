@@ -57,6 +57,10 @@ namespace BaliDesktop
                 case WorkflowTool.Open:return desktopApps.Any(a=>a.Id==step.Target && CanUseDesktopApp(a));
                 case WorkflowTool.Folder:return desktopConfig.Folders.Contains(step.Target,StringComparer.OrdinalIgnoreCase) && DesktopPaths.Local(step.Target) && Directory.Exists(step.Target);
                 case WorkflowTool.Connector:return ConnectorAllowed(step.Target) && GetConnectorGrant(step.Target).Scope==step.ConnectorScope;
+                case WorkflowTool.Project:case WorkflowTool.ProjectPending:
+                    return EffectiveMemory==2 && !privateMemorySession && personal.Data.Projects.Any(p=>!p.Archived && p.Id.ToString("N")==step.Target);
+                case WorkflowTool.PreviousError:return EffectiveMemory==2 && !privateMemorySession && visualSettings.Enabled && HasVisualContext();
+                case WorkflowTool.Document:return reading!=null && reading.Parts.Count>0;
                 default:return true;
             }
         }
@@ -109,6 +113,7 @@ namespace BaliDesktop
         {
             if(workflowPending==null || origin!=null && workflowPending.Origin!=origin)return;
             var run=workflowPending;workflowPending=null;
+            ClearAgentSource(run.Id);
             run.State=WorkflowState.Cancelled;run.Ended=DateTime.UtcNow;TrySaveWorkflow();
         }
         void TrySaveWorkflow()
@@ -145,7 +150,8 @@ namespace BaliDesktop
             run.State=WorkflowState.Approval;
             TrySaveWorkflow();
             if(!workflowWritable){workflowPending=null;WorkflowReply("No pude preparar la autorización.",floating);return;}
-            WorkflowReply("Plan de "+plan.Intent+". Voy a "+DescribeWorkflow(plan)+". ¿Comienzo? Di sí o no.",floating);
+            WorkflowReply(plan.Goal==null?"Plan de "+plan.Intent+". Voy a "+DescribeWorkflow(plan)+". ¿Comienzo? Di sí o no.":
+                "Voy a "+DescribeAgent(plan)+" ¿Comienzo? Di sí o no.",floating);
         }
         void WorkflowReply(string message,bool floating)
         {
@@ -157,13 +163,18 @@ namespace BaliDesktop
         {
             var text=Workflows.Normalize(input);
             string origin=floating?"voz":TypedOrigin;
+            if(RouteAgentControl(input,origin,floating))return true;
             if(text=="cancela todo")
             {
                 StopAllWorkflows();CancelConversation();SetDialogueStatus(null,"Detención solicitada.");Play("Detención solicitada.");
                 return true;
             }
             if(text=="cancela la tarea" || text=="cancela tarea")
-            {CloseWorkflowApproval();if(workflowCancellation!=null)workflowCancellation.Cancel();WorkflowReply("Cancelación solicitada.",floating);return true;}
+            {
+                if(workflowCurrent!=null && workflowCurrent.Plan.Goal!=null && workflowCurrent.Origin!=origin)
+                {WorkflowReply("El objetivo pertenece a otro canal. Cancélalo desde su conversación o desde Automatizaciones.",floating);return true;}
+                CloseWorkflowApproval();if(workflowCancellation!=null)workflowCancellation.Cancel();WorkflowReply("Cancelación solicitada.",floating);return true;
+            }
             if(WorkflowAwaitsAnswer(origin))
             {
                 var answer=SpokenQuestion.DesktopAnswer(input);
@@ -181,6 +192,7 @@ namespace BaliDesktop
                 {CloseWorkflowApproval(origin);if(RouteWorkflow(correction,floating))return true;}
                 WorkflowReply("Para confirmar este plan, di sí. Para volver a formularlo, di no.",floating);return true;
             }
+            if(RoutePersonalAgent(input,text,origin,floating))return true;
             if(text=="que estas haciendo" || text=="cuanto te falta" || text=="que salio mal")
             {
                 var run=workflowCurrent??workflows.History.LastOrDefault();
@@ -190,11 +202,13 @@ namespace BaliDesktop
                 return true;
             }
             if(text=="pausa la tarea" || text=="pausa tarea")
-            {WorkflowReply(PauseWorkflow()?"Pausa solicitada. El paso en curso puede terminar.":"No hay una tarea que pausar.",floating);return true;}
+            {WorkflowReply((workflowCurrent==null || workflowCurrent.Plan.Goal==null || workflowCurrent.Origin==origin) && PauseWorkflow()?
+                "Pausa solicitada. El paso en curso puede terminar.":"No hay una tarea que pausar en esta conversación.",floating);return true;}
             if(text=="continua" || text=="continua la tarea" || text=="continua con lo que estabas haciendo")
             {
-                if(ResumeWorkflow()){WorkflowReply("Tarea reanudada.",floating);return true;}
-                var interrupted=workflows.History.LastOrDefault(r=>r.State==WorkflowState.Interrupted && r.Plan.ReadOnly && r.Approval!=null);
+                if((workflowCurrent==null || workflowCurrent.Plan.Goal==null || workflowCurrent.Origin==origin) && ResumeWorkflow())
+                {WorkflowReply("Tarea reanudada.",floating);return true;}
+                var interrupted=workflows.History.LastOrDefault(r=>r.Plan.Goal==null && r.State==WorkflowState.Interrupted && r.Plan.ReadOnly && r.Approval!=null);
                 if(interrupted!=null){ProposeWorkflow(interrupted.Plan,origin,floating);return true;}
                 if(text=="continua" && workflowCurrent==null)return false;
                 WorkflowReply("No hay una tarea pausada. Las acciones interrumpidas requieren un plan nuevo.",floating);return true;
@@ -217,12 +231,12 @@ namespace BaliDesktop
             if(chosen!=null)
             {
                 if(chosen.Disabled){WorkflowReply("La rutina está desactivada.",floating);return true;}
-                plan=chosen.Plan;
+                plan=LocalJson.Clone(chosen.Plan);ResetRoutineGoal(plan);
             }
             else if(text=="prepara mi entorno de trabajo" || text=="prepara mi rutina de programacion")
             {var development=WorkflowNamed("desarrollo");plan=development==null?ExistingWorkflow("desarrollo"):development.Disabled?null:development.Plan;}
             else if(text=="repite lo que hicimos ayer")
-            {var prior=workflows.History.LastOrDefault(r=>r.State==WorkflowState.Complete && r.Ended.ToLocalTime().Date==DateTime.Today.AddDays(-1));if(prior!=null)plan=prior.Plan;}
+            {var prior=workflows.History.LastOrDefault(r=>r.Plan.Goal==null && r.State==WorkflowState.Complete && r.Ended.ToLocalTime().Date==DateTime.Today.AddDays(-1));if(prior!=null)plan=prior.Plan;}
             else if(text=="prepara mi resumen del dia")
             {
                 plan=Workflows.Make("Resumen del día",WorkflowTool.Agenda,WorkflowTool.Pending);
@@ -317,6 +331,9 @@ namespace BaliDesktop
         }
         async Task WorkflowGate(CancellationToken token)
         {
+            if(workflowCurrent!=null && workflowCurrent.Plan.Goal!=null &&
+                workflowCurrent.Plan.Goal.PauseAfter>0 && workflowCurrent.Cursor>=workflowCurrent.Plan.Goal.PauseAfter)
+            {workflowCurrent.Plan.Goal.PauseAfter=0;workflowPaused=true;}
             if(!workflowPaused)return;
             workflowCurrent.State=WorkflowState.Paused;SaveWorkflows();
             var resume=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -338,6 +355,7 @@ namespace BaliDesktop
             string invalid=Workflows.Validate(run.Plan,workflows,step=>run.LegacyRoutine?toolsRouter.Allowed(step.Permission):WorkflowAllowed(step));
             if(invalid!=null)
             {
+                ClearAgentSource(run.Id);
                 run.State=WorkflowState.Blocked;run.Ended=DateTime.UtcNow;run.Recovery=invalid;TrySaveWorkflow();
                 if(callback!=null)callback(invalid);else if(run.Origin!="programada")WorkflowReply(invalid,floating);
                 return;
@@ -346,6 +364,7 @@ namespace BaliDesktop
                 workflows.History.Any(r=>r!=run && r.Approval!=null && r.Started!=default(DateTime) &&
                     DateTime.UtcNow-r.Started<TimeSpan.FromSeconds(6) && r.Plan.Signature==run.Plan.Signature))
             {
+                ClearAgentSource(run.Id);
                 run.State=WorkflowState.Blocked;run.Ended=DateTime.UtcNow;run.Recovery="Otra acción en curso o solicitud duplicada.";
                 TrySaveWorkflow();if(run.Origin!="programada")WorkflowReply(run.Recovery,floating);return;
             }
@@ -353,33 +372,40 @@ namespace BaliDesktop
             workflowCurrent=run;workflowCancellation=cancel;
             var owner=routedTurn??dialogue.Find(run.Origin);if(owner!=null){owner.Own(cancel,"Automatización");owner.Phase=DialoguePhase.Executing;}
             run.Approval=approval;run.Started=DateTime.UtcNow;run.State=WorkflowState.Running;
+            if(run.Plan.Goal!=null)run.Plan.Goal.Executions++;
             workflowResults=new string[0];workflowSpeech=null;
             string summary;
             if(floating){EndFloating();Play("Tarea iniciada.");}
             try
             {
                 SaveWorkflows();
-                workflowResults=await Workflows.Execute(run,workflows.Retries,step=>
+                workflowResults=await Workflows.Execute(run,run.Plan.Goal==null?workflows.Retries:Math.Min(workflows.Retries,run.Plan.Goal.RetryLimit),step=>
                 {
                     if(!WorkflowAllowed(step,run.LegacyRoutine))return false;
                     if(run.Routine==null)return true;
                     var routine=WorkflowNamed(run.Routine);
                     return workflows.Level>=2 && Workflows.Authorized(routine) && routine.Grant==run.Grant;
-                },RunWorkflowStep,WorkflowGate,SaveWorkflows,cancel.Token);
+                },RunWorkflowStep,WorkflowGate,()=>
+                {
+                    SaveWorkflows();
+                    if(run.Plan.Goal!=null && run.Origin!="programada" && run.Cursor<run.Plan.Steps.Count)
+                        SetDialogueStatus(null,"Objetivo de "+run.Plan.Goal.Kind+" · "+run.Results.Count(x=>x.State==WorkflowState.Complete)+
+                            " verificados · "+(run.State==WorkflowState.Paused?"pausado":run.Plan.Steps[run.Cursor].Label));
+                },cancel.Token);
                 if(workflowSuspended)
                 {
                     run.State=WorkflowState.Interrupted;
                     run.Recovery="Windows suspendió la sesión. Revisa el resultado antes de continuar.";
                     SaveWorkflows();
                 }
+                if(run.Plan.Goal!=null && run.State==WorkflowState.Complete && !String.IsNullOrWhiteSpace(run.Plan.Goal.Blockers))
+                {run.State=WorkflowState.Partial;TrySaveWorkflow();}
                 summary=Workflows.Status(run.State)+". "+String.Join(" ",workflowResults);
+                if(run.Plan.Goal!=null && run.Plan.Goal.Kind=="diagnóstico" && run.State!=WorkflowState.Cancelled)
+                    summary+=" Estas mediciones son una muestra. Si la lentitud vuelve, repite el diagnóstico mientras ocurre y compara CPU, RAM y espacio en disco.";
+                if(run.Plan.Goal!=null)summary+=" "+PersonalAgent.Reflect(run);
                 if(run.State==WorkflowState.Complete && run.Plan.Intent=="Finalizar jornada")
                     summary+=" Si quieres cerrar una aplicación, indícala por nombre.";
-                if(run.State==WorkflowState.Complete && run.Origin!="programada" && settings.Learning && desktopConfig.Proactive.Enable &&
-                    desktopConfig.Proactive.Routines && (settings.Mode==Mode.Libre || settings.Mode==Mode.Interactivo) &&
-                    !workflows.Routines.Any(r=>r.Plan.Signature==run.Plan.Signature) &&
-                    workflows.History.Count(r=>r.State==WorkflowState.Complete && r.Origin!="programada" && r.Plan.Signature==run.Plan.Signature)==2)
-                    summary+=" Si quieres reutilizar estos pasos, di guarda esto como una rutina.";
             }
             catch(Exception)
             {
@@ -389,6 +415,7 @@ namespace BaliDesktop
             }
             finally
             {
+                ClearAgentSource(run.Id);
                 if(owner!=null){owner.Release(cancel);if(owner.Phase!=DialoguePhase.Cancelled)owner.Phase=DialoguePhase.Complete;}
                 workflowCurrent=null;workflowCancellation=null;workflowResume=null;workflowPaused=false;workflowSuspended=false;cancel.Dispose();
                 if(WorkflowChanged!=null)WorkflowChanged();
@@ -416,6 +443,13 @@ namespace BaliDesktop
                     ChangeMode(mode);
                     return settings.Mode==mode?WorkflowOutcome.Ok("Modo "+mode+" activado."):WorkflowOutcome.Stop("No se verificó el modo.");
                 case WorkflowTool.Agenda:case WorkflowTool.Pending:
+                    if(step.Tool==WorkflowTool.Pending && workflowCurrent!=null && workflowCurrent.Plan.Goal!=null && workflowCurrent.Plan.Goal.Kind=="jornada")
+                    {
+                        var top=personal.Data.Items.Where(x=>x.State=="Activo" && x.Kind=="Pendiente")
+                            .OrderByDescending(x=>x.Date.HasValue && x.Date<=DateTime.Now).ThenBy(x=>x.Priority)
+                            .ThenBy(x=>x.Date??DateTime.MaxValue).Take(3).Select(x=>x.Text).ToArray();
+                        return WorkflowOutcome.Ok(top.Length==0?"No hay pendientes activos.":"Orden sugerido por vencimiento y prioridad: "+String.Join(", ",top)+".");
+                    }
                     var result=toolsRouter.Execute(new ToolRequest{Id="agenda",Kind=step.Tool==WorkflowTool.Agenda?"Hoy":"Pendiente",
                         Date=DateTime.Today},"panel",DateTime.Now);
                     return result.Ok?WorkflowOutcome.Ok(result.Message):WorkflowOutcome.Stop(result.Message);
@@ -424,15 +458,26 @@ namespace BaliDesktop
                 case WorkflowTool.Connector:
                     var connected=await ReadConnector(step.Target,"","panel",token);
                     return connected.Success?WorkflowOutcome.Ok(connected.Text):WorkflowOutcome.Stop(connected.Text);
+                case WorkflowTool.Project:case WorkflowTool.ProjectPending:case WorkflowTool.PreviousError:case WorkflowTool.Document:case WorkflowTool.Uptime:
+                    return ObserveAgentStep(step);
                 case WorkflowTool.Open:
                     var app=desktopApps.First(a=>a.Id==step.Target);
                     var permission=Permission(app);
-                    return await Task.Run(()=>
+                    var launch=await Task.Run(()=>
                     {
                         token.ThrowIfCancellationRequested();bool started;
                         string message=DesktopCatalog.Launch(app,permission,out started);
                         return started?WorkflowOutcome.Ok(message):WorkflowOutcome.Stop(message);
                     },token);
+                    if(!launch.Verified || workflowCurrent==null || workflowCurrent.Plan.Goal==null)return launch;
+                    for(int i=0;i<8;i++)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        bool observed=await Task.Run(()=>DesktopCatalog.Running(app).Length>0,token);
+                        if(observed)return WorkflowOutcome.Ok("Ventana verificada para "+app.Name+".");
+                        await Task.Delay(250,token);
+                    }
+                    return new WorkflowOutcome{Message="Windows aceptó abrir "+app.Name+", pero no verifiqué una ventana de ese destino."};
                 case WorkflowTool.Folder:
                     return await WorkflowExplorer.Open(step.Target,token);
                 case WorkflowTool.Apps:

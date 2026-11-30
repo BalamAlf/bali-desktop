@@ -187,7 +187,7 @@ namespace BaliDesktop
                 owned.Token.ThrowIfCancellationRequested();
                 if(!visualSettings.Enabled)return;
                 visualContext=observation;
-                summary=VisualText.Explain(observation,request);
+                summary=VisualText.Explain(observation,request)+ContextualVisualRemedy(observation,request);
                 if(resources && !observation.Protected)
                     summary+=" "+await Task.Run(()=>DesktopMetrics.Read("lento",owned.Token));
                 if(compare && previous!=null && previous.Valid(DateTime.UtcNow) && previous.Window!=null && previous.Window.Same(observation.Window) &&
@@ -213,7 +213,7 @@ namespace BaliDesktop
             var excerpt=VisualText.ForProvider(visualContext.Text);
             if(!visualSettings.Share || !toolsRouter.Allowed("vision-compartir") || !settings.Intelligence.Enabled ||
                 !settings.Intelligence.Verified || !vault.Exists || String.IsNullOrWhiteSpace(excerpt))
-            {VisualReply(VisualText.Explain(visualContext,request),floating);return;}
+            {VisualReply(VisualText.Explain(visualContext,request)+ContextualVisualRemedy(visualContext,request),floating);return;}
             if(visualGrant.Allows(visualContext,DateTime.UtcNow))
             {SendVisual(request,floating,fromPanel);return;}
             if(VisualText.MayContainCode(excerpt) || visualContext.Method.Contains("OCR") || excerpt.Length>440)

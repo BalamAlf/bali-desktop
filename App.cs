@@ -68,6 +68,9 @@ namespace BaliDesktop
                 if (args.Length > 1 && args[0] == "--stt-compare") return SpeechBenchmark.Run(args[1]);
                 if (args.Length > 1 && args[0] == "--workflow-voice") return SpeechBenchmark.CompareWorkflow(args[1]);
                 if (args.Length > 1 && args[0] == "--rc1-voice") return SpeechBenchmark.CompareWorkflow(args[1],true);
+                if (args.Length > 1 && args[0] == "--personal-agent-voice") return SpeechBenchmark.CompareWorkflow(args[1],true,true);
+                if (args.Length > 1 && args[0] == "--memory-benchmark") return Tests.BenchmarkMemory(args[1]);
+                if (args.Length > 1 && args[0] == "--initiative-simulation") return Tests.InitiativeSimulation(args[1]);
                 if (args.Length > 1 && args[0] == "--desktop-check") return Tests.DesktopEvidence(args[1]);
                 if (args.Length > 1 && args[0] == "--desktop-approval-check") return SpeechBenchmark.Approval(args[1]);
                 if (args.Length > 1 && args[0] == "--visual-check") return Tests.VisualEvidence(args[1]);
@@ -77,7 +80,7 @@ namespace BaliDesktop
                 if (args.Length > 1 && args[0] == "--workflow-real") return Tests.WorkflowEvidence(args[1]);
                 if (args.Length > 1 && args[0] == "--computer-fixture") return Tests.ComputerFixture(args[1]);
                 if (args.Length > 1 && args[0] == "--pdf-text") return PersonalDocuments.PdfWorker(args[1]);
-                bool validate = args.Length > 1 && (args[0] == "--validate" || args[0] == "--restart-test" || args[0]=="--agent-check" || args[0]=="--voice-ui-check" || args[0]=="--lips-check" || args[0]=="--floating-check" || args[0]=="--personal-check" || args[0]=="--workflow-check" || args[0]=="--experience-check" || args[0]=="--rc1-check" || args[0]=="--smart-check" || args[0]=="--compact-send-check");
+                bool validate = args.Length > 1 && (args[0] == "--validate" || args[0] == "--restart-test" || args[0]=="--agent-check" || args[0]=="--voice-ui-check" || args[0]=="--lips-check" || args[0]=="--floating-check" || args[0]=="--personal-check" || args[0]=="--workflow-check" || args[0]=="--experience-check" || args[0]=="--rc1-check" || args[0]=="--smart-check" || args[0]=="--compact-send-check" || args[0]=="--memory-check" || args[0]=="--personal-agent-check" || args[0]=="--initiative-check" || args[0]=="--objective-seed" || args[0]=="--objective-restore");
                 bool owner;
                 using (var mutex = new Mutex(true,validate?@"Local\BaliDesktop.Validation":@"Local\BaliDesktop",out owner))
                 {
@@ -90,6 +93,10 @@ namespace BaliDesktop
                     app.rcValidation=validate && args[0]=="--rc1-check";
                     app.smartValidation=validate && args[0]=="--smart-check";
                     app.compactSendValidation=validate && args[0]=="--compact-send-check";
+                    app.memoryValidation=validate && args[0]=="--memory-check";
+                    app.personalAgentValidation=validate && args[0]=="--personal-agent-check";
+                    app.initiativeValidation=validate && args[0]=="--initiative-check";
+                    if(validate && (args[0]=="--objective-seed" || args[0]=="--objective-restore"))app.objectiveValidation=args[0];
                     app.personalValidation=validate && args[0]=="--personal-check";
                     app.testCalculator=app.personalValidation && args.Contains("--calculator-check");
                     app.openLab=args.Contains("--lab");
@@ -159,7 +166,7 @@ namespace BaliDesktop
             timer.Tick += Tick;
             timer.Interval = TimeSpan.FromMilliseconds(33);
             timer.Start();
-            store.Log("Bali Desktop 1.10.1 RC1 · inicio local");
+            store.Log("Bali Desktop 1.13 · inicio local");
             if (openLipLab) OpenPanel(LipTab);
             else if (openIntelligence) OpenPanel(IntelligenceTab);
             else if (openAgents) OpenPanel(AgentsTab);
@@ -277,7 +284,7 @@ namespace BaliDesktop
             bool showing = pet.IsVisible || galleryVisible || appearanceVisible || conversationVisible || LipLabVisible;
             bool agentsVisible=panel!=null && tabs.SelectedIndex==AgentsTab && runAgents;
             double period = showing && speaking && !lips.Paused?25:agentsVisible?40:showing ?
-                (galleryVisible || appearanceVisible || LipLabVisible || !quiet ? 40 : settings.Mode == Mode.Concentrado ? 83 : 140) : 750;
+                (galleryVisible || appearanceVisible || LipLabVisible ? 40 : !quiet ? 50 : settings.Mode == Mode.Concentrado ? 83 : 140) : 750;
             if (timer.Interval.TotalMilliseconds != period) timer.Interval = TimeSpan.FromMilliseconds(period);
             if (showing)
             {
@@ -307,7 +314,7 @@ namespace BaliDesktop
             if (now >= nextSave) { nextSave=now+30; Save(); }
             if (now >= nextSample)
             {
-                nextSample=now+1;
+                nextSample=now+(panel!=null && panel.IsVisible || diagnostics!=null?1:5);
                 using (var process = Process.GetCurrentProcess())
                 {
                     double total=process.TotalProcessorTime.TotalSeconds;
@@ -412,6 +419,12 @@ namespace BaliDesktop
             CancelConversation();
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= DisplayChanged;
             Microsoft.Win32.SystemEvents.PowerModeChanged -= WorkflowPowerChanged;
+            if(memoryBook!=null && settings!=null && EffectiveMemory==2 && !privateMemorySession)
+            {
+                try{memoryBook.Flush();}
+                catch(System.IO.IOException){store.Log("Memoria contextual: se conservaron los últimos datos guardados.");}
+                catch(UnauthorizedAccessException){store.Log("Memoria contextual: escritura bloqueada durante el cierre.");}
+            }
             if (handle != IntPtr.Zero && WinAlive) Save();
             if (tray != null) { tray.Visible=false; tray.ContextMenuStrip.Dispose(); tray.Dispose(); }
             if (icon != null) icon.Dispose();

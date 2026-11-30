@@ -34,6 +34,9 @@ namespace BaliDesktop
         [DataMember] public List<PersonalApp> Apps=new List<PersonalApp>();
         [DataMember] public List<string> Disabled=new List<string>(), Audit=new List<string>();
         [DataMember] public bool Initialized, SpeakFocus, SpeakRest, Suggest;
+        [DataMember(EmitDefaultValue=false)] public List<ContextProject> Projects=new List<ContextProject>();
+        [DataMember(EmitDefaultValue=false)] public Guid ActiveProject;
+        [OnDeserializing] void RestoreProjectDefaults(StreamingContext _){Projects=new List<ContextProject>();}
     }
     sealed class PersonalStore
     {
@@ -46,7 +49,8 @@ namespace BaliDesktop
             try
             {
                 Data=File.Exists(path)?LocalJson.Read<PersonalData>(path):new PersonalData();
-                Available=Data!=null && Data.Items!=null && Data.Apps!=null && Data.Disabled!=null && Data.Audit!=null;
+                Available=Data!=null && Data.Items!=null && Data.Apps!=null && Data.Disabled!=null && Data.Audit!=null &&
+                    Data.Projects!=null && Data.Projects.All(x=>x!=null && x.Id!=Guid.Empty && !String.IsNullOrWhiteSpace(x.Name));
             }
             catch(Exception) { Available=false; }
             if(!Available) Data=new PersonalData();

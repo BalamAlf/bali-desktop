@@ -1,4 +1,21 @@
-# Validación de distribución · Bali Desktop 1.10.1 RC1
+# Validación de distribución · Bali Desktop 1.13.0 RC1
+
+La compilación Release x64 produjo el ensamblado 1.13.0.0 para .NET Framework 4.8.1. Se reutilizó Inno Setup 6.7.4. El instalador y el programa carecen de firma Authenticode.
+
+- La evidencia de 1.13 conserva 320 pruebas unitarias y 145 comprobaciones de Windows. Se repitieron las pruebas de humo relevantes sobre los paquetes, con perfiles aislados.
+- El ZIP contiene 30 archivos permitidos. Se verificaron las DLL y los modelos contra la compilación, y se incluyeron las licencias y avisos. [Dependencias](../installer/THIRD-PARTY.md)
+- El instalador completó una instalación limpia, una actualización desde 1.10.1 RC1 y la desinstalación. Se comprobó la conservación de los datos sintéticos y que el estado de inicio automático no cambió.
+- Se comprobó desde el ejecutable instalado el agente en la conversación flotante y la recuperación de objetivos tras reiniciar. La planificación de DeepSeek se probó con transporte simulado y sin cargos.
+- Desde el ZIP extraído pasaron diez comprobaciones de iniciativas y se recuperaron el modo, la apariencia, la posición y las interacciones de un perfil sintético.
+
+| Archivo | Bytes | SHA-256 |
+| --- | ---: | --- |
+| BaliDesktop-1.13.0-RC1-Setup-x64.exe | 87.633.295 | `11cac94e35335c50570c2e3fd5e1d9d40e316fe4d540fb7afbaf65f6dd3f30dd` |
+| BaliDesktop-1.13.0-RC1-Portable-x64.zip | 90.755.023 | `d93ec5b57d905034ad0a5a922053cbea9d9bbf7eb522b2abcd0bfe9efbd06d39` |
+
+[Descargas y sumas](https://github.com/BalamAlf/bali-desktop/releases/tag/v1.13.0-rc.1) · [Informe 1.13](PROACTIVE_INTELLIGENCE_1.13.md) · [Recuperación](INSTALLATION.md) · [Galería](RELEASE_GALERIA.md) · [Limitaciones](KNOWN_LIMITATIONS.md)
+
+## Primera distribución · Bali Desktop 1.10.1 RC1
 
 La compilación Release x64 produjo el ensamblado 1.10.1.0 con C#, WPF y .NET Framework 4.8.1. Se verificó en una máquina Windows 11 x64. Tanto el instalador como el ejecutable de Bali carecen de firma Authenticode.
 

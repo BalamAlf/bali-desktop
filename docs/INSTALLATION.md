@@ -1,6 +1,6 @@
-# Instalar Bali Desktop 1.10.1 RC1
+# Instalar Bali Desktop 1.13.0 RC1
 
-Descarga el instalador o el ZIP desde [GitHub Releases](https://github.com/BalamAlf/bali-desktop/releases/tag/v1.10.1-rc.1). Compara el SHA-256 con `SHA256SUMS.txt` mediante `Get-FileHash -Algorithm SHA256`.
+Descarga el instalador o el ZIP desde [GitHub Releases](https://github.com/BalamAlf/bali-desktop/releases/tag/v1.13.0-rc.1). Compara el SHA-256 con `SHA256SUMS.txt` mediante `Get-FileHash -Algorithm SHA256`.
 
 Cierra Bali antes de instalar o actualizar. El instalador utiliza `%LOCALAPPDATA%\Programs\Bali Desktop` y crea un acceso en Inicio. Escritorio e inicio automático son opcionales y vienen desactivados en instalaciones nuevas. Windows puede mostrar advertencias de editor desconocido o SmartScreen porque el instalador y el ejecutable carecen de firma Authenticode.
 

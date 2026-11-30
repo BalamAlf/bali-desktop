@@ -1,4 +1,4 @@
-Bali Desktop 1.10.1 RC1
+Bali Desktop para Windows x64
 
 Requiere Windows x64 y .NET Framework 4.8.1.
 Si descargaste el ZIP, extrae todos los archivos en una carpeta y abre

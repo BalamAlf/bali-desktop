@@ -12,7 +12,8 @@ namespace BaliDesktop
     {
         [EnumMember] Agenda, [EnumMember] Pending, [EnumMember] Overdue, [EnumMember] Cpu, [EnumMember] Ram,
         [EnumMember] Disk, [EnumMember] Processes, [EnumMember] Temp, [EnumMember] Apps,
-        [EnumMember] Open, [EnumMember] Folder, [EnumMember] Focus, [EnumMember] Rest, [EnumMember] Wait, [EnumMember] Connector
+        [EnumMember] Open, [EnumMember] Folder, [EnumMember] Focus, [EnumMember] Rest, [EnumMember] Wait, [EnumMember] Connector,
+        [EnumMember] Project, [EnumMember] ProjectPending, [EnumMember] PreviousError, [EnumMember] Document, [EnumMember] Uptime
     }
     [DataContract] enum WorkflowState
     {
@@ -26,6 +27,8 @@ namespace BaliDesktop
         [DataMember] public string Target, ConnectorScope;
         [DataMember] public int Seconds;
         [DataMember] public int After = -1;
+        public int ExecutionSeconds {get{return Tool==WorkflowTool.Wait?Seconds+2:Tool==WorkflowTool.Temp?20:12;}}
+        public string Verification {get{return Changes?"Poscondición observada en Windows":"Resultado de lectura disponible";}}
         public bool Changes {get{return Tool==WorkflowTool.Open || Tool==WorkflowTool.Folder || Tool==WorkflowTool.Focus || Tool==WorkflowTool.Rest;}}
         public string Permission
         {
@@ -38,6 +41,9 @@ namespace BaliDesktop
                     case WorkflowTool.Apps:return "catalogo";
                     case WorkflowTool.Temp:return "analizar-temporales";
                     case WorkflowTool.Connector:return "conexion-"+Target;
+                    case WorkflowTool.Project:case WorkflowTool.ProjectPending:return "agenda";
+                    case WorkflowTool.PreviousError:return "vision-local";
+                    case WorkflowTool.Document:return "documentos";
                     case WorkflowTool.Focus:case WorkflowTool.Rest:case WorkflowTool.Wait:return "rutina";
                     default:return "sistema";
                 }
@@ -47,7 +53,9 @@ namespace BaliDesktop
         {
             get{return new[]{"consultar agenda","consultar pendientes","contar pendientes vencidos","medir CPU","medir RAM","consultar espacio disponible",
                 "consultar procesos con mayor uso de RAM","analizar temporales","consultar aplicaciones abiertas","abrir aplicación","abrir carpeta",
-                "activar modo Concentrado","activar modo Descanso","esperar","consultar conexión autorizada"}[(int)Tool];}
+                "activar modo Concentrado","activar modo Descanso","esperar","consultar conexión autorizada",
+                "recuperar proyecto y decisiones","consultar pendientes del proyecto","relacionar el error observado con recuerdos",
+                "buscar en el documento seleccionado","consultar tiempo de actividad"}[(int)Tool];}
         }
     }
     [DataContract] sealed class WorkflowPlan
@@ -55,6 +63,7 @@ namespace BaliDesktop
         [DataMember] public string Id=Guid.NewGuid().ToString("N"), Objective, Intent;
         [DataMember] public List<WorkflowStep> Steps=new List<WorkflowStep>();
         [DataMember] public int TimeoutSeconds=90;
+        [DataMember(EmitDefaultValue=false)] public AgentGoal Goal;
         public bool ReadOnly {get{return Steps.All(s=>!s.Changes);}}
         public string Signature {get{return String.Join("|",Steps.Select(s=>s.Tool+":"+s.Seconds+":"+s.After+":"+
             (s.Target??"").ToUpperInvariant()+(s.ConnectorScope==null?"":":"+s.ConnectorScope)));}}
@@ -127,10 +136,13 @@ namespace BaliDesktop
         public static readonly string[] VoicePhrases={"revisa el estado de mi computadora","revisa el estado de mi equipo","prepara mi entorno de trabajo",
             "prepara mi rutina de programación","qué estás haciendo","cuánto te falta","qué salió mal","pausa la tarea","continúa la tarea",
             "continúa con lo que estabas haciendo","cancela la tarea","cancela todo","guarda esto como una rutina","qué rutinas conoces",
-            "todos los viernes revisa el espacio disponible","repite lo que hicimos ayer","prepara mi día","finaliza mi jornada","prepara mi resumen del día"};
+            "todos los viernes revisa el espacio disponible","repite lo que hicimos ayer","prepara mi día","finaliza mi jornada","prepara mi resumen del día",
+            "organiza mi jornada","prepara mi entorno de desarrollo","revisa por qué mi computadora está lenta","ayúdame a retomar este proyecto",
+            "busca si ya resolvimos este error","explícame qué vas a hacer","pausa esta actividad","continúa con el objetivo pendiente",
+            "detente después del segundo paso","recuerda este procedimiento","cancela únicamente esa actividad"};
 
         public static string Normalize(string text)
-        {return Regex.Replace(DesktopCatalog.Normalize(text??""),@"^bali\s+","");}
+        {return Regex.Replace(DesktopCatalog.Normalize(text??""),@"^(?:oye )?bali\s+","");}
         public static string Status(WorkflowState state)
         {return new[]{"Creada","Planificada","Pendiente de autorización","En ejecución","En espera","Pausada","Bloqueada","Completada","Completada parcialmente","Fallida","Cancelada","Interrumpida","Omitida"}[(int)state];}
         public static bool Active(WorkflowState state)
@@ -139,19 +151,24 @@ namespace BaliDesktop
         {
             if(plan==null || plan.Steps==null || plan.Steps.Count<1 || plan.Steps.Count>Math.Min(20,options.MaxSteps) ||
                 plan.TimeoutSeconds<5 || plan.TimeoutSeconds>options.MaxSeconds)return "El plan supera los límites o no contiene pasos.";
+            if(plan.Goal!=null && (plan.Goal.Id==Guid.Empty || plan.Goal.StepLimit<plan.Steps.Count ||
+                plan.Goal.RetryLimit<0 || plan.Goal.RetryLimit>1 || plan.Goal.Seconds<plan.TimeoutSeconds || plan.Goal.OnlineRequests>1))
+                return "El objetivo supera su presupuesto.";
             var unique=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for(int i=0;i<plan.Steps.Count;i++)
             {
                 var step=plan.Steps[i];
                 if(step==null || !Enum.IsDefined(typeof(WorkflowTool),step.Tool) || step.After< -1 || step.After>=i)
                     return "El plan contiene una herramienta o dependencia inválida.";
-                bool target=step.Tool==WorkflowTool.Open || step.Tool==WorkflowTool.Folder || step.Tool==WorkflowTool.Connector;
+                bool target=step.Tool==WorkflowTool.Open || step.Tool==WorkflowTool.Folder || step.Tool==WorkflowTool.Connector ||
+                    step.Tool==WorkflowTool.Project || step.Tool==WorkflowTool.ProjectPending || step.Tool==WorkflowTool.Document;
                 if(target && (String.IsNullOrWhiteSpace(step.Target) || step.Target.Length>1024) ||
                     !target && step.Target!=null || (step.Tool==WorkflowTool.Wait?(step.Seconds<1 || step.Seconds>20):step.Seconds!=0))
                     return "El plan contiene parámetros inválidos.";
                 if(step.Tool==WorkflowTool.Connector && (step.Target!="graph" || step.ConnectorScope!="correo" && step.ConnectorScope!="calendario") ||
                     step.Tool!=WorkflowTool.Connector && step.ConnectorScope!=null)
                     return "La conexión no está habilitada en planes.";
+                if(!PersonalAgent.ValidStep(plan.Goal,step))return "Paso de objetivo o argumento inválido.";
                 if(step.Changes && !unique.Add(step.Tool+"|"+step.Target))
                     return "El plan contiene operaciones repetidas.";
                 if(!allowed(step))return "Falta un permiso vigente para "+step.Label+".";
@@ -230,7 +247,7 @@ namespace BaliDesktop
         {return routine!=null && !routine.Disabled && routine.Grant!=null && routine.Grant.StartsWith(routine.Plan.Signature+"#",StringComparison.Ordinal);}
         public static bool CanSchedule(WorkflowData data,WorkflowRoutine routine,WorkflowSchedule schedule)
         {
-            return data.Level>=2 && Authorized(routine) && routine.Plan.Steps.All(s=>s.Tool!=WorkflowTool.Connector) &&
+            return data.Level>=2 && Authorized(routine) && routine.Plan.Goal==null && routine.Plan.Steps.All(s=>s.Tool!=WorkflowTool.Connector) &&
                 schedule.Grant==routine.Grant && (schedule.LowDiskGiB==0 || data.Level>=3 && routine.Plan.ReadOnly);
         }
         public static async Task<string[]> Execute(WorkflowRun run,int retries,Func<WorkflowStep,bool> allowed,
@@ -261,8 +278,23 @@ namespace BaliDesktop
                             run.State=step.Tool==WorkflowTool.Wait?WorkflowState.Waiting:WorkflowState.Running;
                             result.Attempts++;
                             checkpoint();
-                            try{outcome=await execute(step,token);}
-                            catch(OperationCanceledException){throw;}
+                            try
+                            {
+                                if(run.Plan.Goal==null)outcome=await execute(step,token);
+                                else using(var limit=CancellationTokenSource.CreateLinkedTokenSource(token))
+                                {
+                                    limit.CancelAfter(TimeSpan.FromSeconds(step.ExecutionSeconds));
+                                    outcome=await execute(step,limit.Token);
+                                    limit.Token.ThrowIfCancellationRequested();
+                                }
+                            }
+                            catch(OperationCanceledException)
+                            {
+                                if(token.IsCancellationRequested || run.Plan.Goal==null)throw;
+                                if(!step.Changes && attempt<retries)continue;
+                                outcome=new WorkflowOutcome{Message=step.Changes?"Se agotó el tiempo de verificación. No repetiré la acción.":
+                                    "La consulta alcanzó su tiempo máximo."};
+                            }
                             catch(Exception)
                             {
                                 if(!step.Changes && attempt<retries)continue;

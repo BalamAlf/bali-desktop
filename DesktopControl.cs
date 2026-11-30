@@ -47,6 +47,9 @@ namespace BaliDesktop
             try{desktopConfig=(File.Exists(desktopProfile)?LocalJson.Read<DesktopConfig>(desktopProfile):null)??new DesktopConfig();}
             catch(Exception){desktopConfig=new DesktopConfig();store.Log("Control de escritorio: preferencias no disponibles.");}
             if(desktopConfig.Proactive==null)desktopConfig.Proactive=new ProactiveOptions{Enable=desktopConfig.Suggestions};
+            if(desktopConfig.Proactive.Level<0 && desktopConfig.Suggestions)desktopConfig.Proactive.Memory=true;
+            if(desktopConfig.Proactive.Level<0 && personal.Data.Suggest)desktopConfig.Proactive.Reminders=true;
+            desktopConfig.Proactive.Normalize();
             toolsRouter.RegisterDesktop();
         }
         void SaveDesktop(){LocalJson.Write(desktopProfile,desktopConfig);}
@@ -173,7 +176,6 @@ namespace BaliDesktop
             string text=Regex.Replace((input??"").Trim(' ','¿','?','¡','!','.'),@"^bali[,\s]+","",RegexOptions.IgnoreCase);
             if(!normalized)text=TechnicalSpeech.Normalize(text,desktopConfig.Words);
             if(Workflows.Normalize(text)=="cancela todo")return RouteWorkflow(text,floating);
-            if(TryProactiveReply(text,floating))return true;
             var decision=SpokenQuestion.DesktopAnswer(text);
             if(origin==desktopPendingOrigin && SpokenQuestion.NamesAppToAuthorize(text,desktopPendingApp))decision=SpokenReply.Yes;
             if(desktopPending!=null && origin==desktopPendingOrigin)
@@ -200,6 +202,7 @@ namespace BaliDesktop
                 }
             }
             if(RouteWorkflow(text,floating))return true;
+            if(TryProactiveReply(text,floating))return true;
             var lower=SpokenQuestion.Normalize(text);
             if(desktopChoices!=null && desktopChoiceOrigin==origin && DateTime.UtcNow<desktopExpires)
             {

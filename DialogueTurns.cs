@@ -68,6 +68,7 @@ namespace BaliDesktop
                 toolsRouter.AwaitsTime("texto",DateTime.Now) || toolsRouter.AwaitsTime("chat",DateTime.Now) || toolsRouter.AwaitsTime("voz",DateTime.Now))
             {SetDialogueStatus(null,"Completa o cancela la operación pendiente antes de limpiar la conversación.");return;}
             StopPlayback();voiceSession.Clear();session.Clear();dialogue.Reset();lastSpoken=null;
+            ResetContextMemorySession();
             compactStarted=false;compactExpanded=false;
             RefreshTranscript();
             SetDialogueStatus(null,"Conversación nueva. Tus recuerdos aprobados siguen disponibles.");

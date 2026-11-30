@@ -115,6 +115,7 @@ namespace BaliDesktop
         [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref Memory result);
         [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle,out long kernel,out long user);
         [DllImport("kernel32.dll")] static extern ulong GetTickCount64();
+        public static TimeSpan Uptime {get{return TimeSpan.FromMilliseconds(GetTickCount64());}}
         public static double AvailableRamFraction()
         {
             var memory=new Memory{Length=(uint)Marshal.SizeOf(typeof(Memory))};
@@ -138,7 +139,7 @@ namespace BaliDesktop
             if(topic=="disco")
                 return String.Join(". ",DriveInfo.GetDrives().Where(x=>x.DriveType==DriveType.Fixed && x.IsReady)
                     .Select(x=>"Unidad "+x.Name[0]+": "+Size(x.AvailableFreeSpace)+" libres"));
-            if(topic=="actividad")return "El equipo lleva encendido "+TimeSpan.FromMilliseconds(GetTickCount64()).TotalHours.ToString("0.0")+" horas.";
+            if(topic=="actividad")return "El equipo lleva encendido "+Uptime.TotalHours.ToString("0.0")+" horas.";
             if(topic=="batería")
             {
                 var battery=System.Windows.Forms.SystemInformation.PowerStatus;

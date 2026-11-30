@@ -5,6 +5,9 @@
 /docs/auditoria-1.10/
 /docs/images/*
 !/docs/images/release-rc1/
+!/docs/images/contextual-memory/
+!/docs/images/personal-agent/
+!/docs/images/proactive-intelligence/
 /docs/RC1_*.md
 /docs/CONVERSACION_FLOTANTE_1.10.1.md
 /docs/CORRECCION_CONVERSACION_FLOTANTE_1.10.1.md

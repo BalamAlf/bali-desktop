@@ -15,7 +15,7 @@ namespace BaliDesktop
         public double? Confidence;
         public int Rejected;
         public bool ConfirmedDesktopOpening;
-        public double CaptureSeconds, DecodeSeconds, CpuSeconds;
+        public double CaptureSeconds, DecodeSeconds, CpuSeconds, LoadMilliseconds;
         public long PeakBytes;
         public bool HasText { get { return !String.IsNullOrWhiteSpace(Text); } }
         public bool NeedsReview { get { return Rejected>0 || !Confidence.HasValue; } }
@@ -117,7 +117,12 @@ namespace BaliDesktop
                     throw new InvalidOperationException("Whisper no completó la decodificación.");
                 try{result.CpuSeconds=p.TotalProcessorTime.TotalSeconds;}catch(InvalidOperationException){}
                 var timing=Regex.Match(debug,@"load time\s*=\s*(\d+(?:\.\d+)?)\s*ms");
-                if(timing.Success)result.Model+=" · carga "+timing.Groups[1].Value+" ms";
+                if(timing.Success)
+                {
+                    Double.TryParse(timing.Groups[1].Value,System.Globalization.NumberStyles.AllowDecimalPoint,
+                        System.Globalization.CultureInfo.InvariantCulture,out result.LoadMilliseconds);
+                    result.Model+=" · carga "+timing.Groups[1].Value+" ms";
+                }
                 result.Text=Clean(raw,dictation);
                 if(result.Text==null) result.Rejection="Whisper no devolvió una frase utilizable.";
             }

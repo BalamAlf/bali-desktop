@@ -186,7 +186,7 @@ namespace BaliDesktop
             body.Children.Add(controls);
             ActionButton(controls,"Guardar recuerdo",()=>
             {
-                if(!settings.Intelligence.Remember) { info.Text="Habilita la memoria en Inteligencia para guardar."; return; }
+                if(EffectiveMemory!=2 || privateMemorySession) { info.Text="El editor anterior requiere memoria persistente. En Conocimiento se puede guardar en la sesión."; return; }
                 try
                 {
                     var old=((ComboBoxItem)list.SelectedItem).Tag as ConversationMemory;

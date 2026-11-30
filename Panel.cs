@@ -32,7 +32,7 @@ namespace BaliDesktop
         static Brush ColorOf(string hex) { return (Brush)new BrushConverter().ConvertFromString(hex); }
         void OpenPanel(int tab=HomeTab)
         {
-            if (panel != null) { tabs.SelectedIndex=tab; panel.Activate(); return; }
+            if (panel != null) { tabs.SelectedIndex=tab; if(!panel.IsVisible)panel.Show(); panel.Activate(); return; }
             bool light=LightTheme;
             ink=ColorOf(light?"#142839":"#ECF4F8");
             muted=ColorOf(light?"#405669":"#B7CBDA");

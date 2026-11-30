@@ -154,7 +154,7 @@ namespace BaliDesktop
             else EndFloating();
         }
         bool ContinueVoice()
-        {return settings.Intelligence.ContinuousVoice || ComputerContinuation || VisualAwaitsReply() || DesktopAwaitsAnswer() || WorkflowAwaitsAnswer() || spokenQuestion.Active(clock.Elapsed.TotalSeconds) ||
+        {return settings.Intelligence.ContinuousVoice || ComputerContinuation || VisualAwaitsReply() || DesktopAwaitsAnswer() || WorkflowAwaitsAnswer() || AgentAwaitsClarification || spokenQuestion.Active(clock.Elapsed.TotalSeconds) ||
             toolsRouter.AwaitsTime("voz",DateTime.Now) || toolsRouter.AwaitsApproval("voz",DateTime.Now);}
         void RouteFloating(string recognized)
         {
@@ -194,7 +194,7 @@ namespace BaliDesktop
                 { SpeakFloatingNotice("Puedes decir sí, no, cancelar o repetir la pregunta."); return; }
                 spokenQuestion.Clear();
             }
-            if(TryDesktop(recognized,true,true))return;
+            if(TryContextualMemory(recognized,true) || TryDesktop(recognized,true,true))return;
             if(TryConnectorText(recognized,true) || TryPersonal(recognized,true))return;
             if(SpokenQuestion.Normalize(recognized)=="termina la conversación" ||
                 SpokenQuestion.Normalize(recognized)=="cancela conversación")

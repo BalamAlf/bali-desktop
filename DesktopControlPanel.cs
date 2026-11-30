@@ -167,7 +167,7 @@ namespace BaliDesktop
             });
             ActionButton(page,"Cancelar operación en curso",()=>{if(desktopWork!=null)desktopWork.Cancel();ClearDesktopPending();});
             Toggle(page,"Sugerir mantenimiento por poco espacio",desktopConfig.Suggestions,n=>
-            {desktopConfig.Suggestions=n;if(n)desktopConfig.Proactive.Enable=true;SaveDesktop();});
+            {desktopConfig.Suggestions=n;SaveDesktop();});
             Heading(page,"Historial de mantenimiento");
             maintenanceHistory=Label("");page.Children.Add(maintenanceHistory);RefreshMaintenanceHistory();
             DesktopRoutinePage(page);

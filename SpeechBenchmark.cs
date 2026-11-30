@@ -12,7 +12,7 @@ namespace BaliDesktop
 {
     static class SpeechBenchmark
     {
-        public static int CompareWorkflow(string folder,bool candidate=false)
+        public static int CompareWorkflow(string folder,bool candidate=false,bool personalAgent=false)
         {
             Directory.CreateDirectory(folder);
             using(var log=new StreamWriter(Path.Combine(folder,"workflow-voz.txt")){AutoFlush=true})
@@ -22,8 +22,10 @@ namespace BaliDesktop
             {
                 synth.SelectVoice(synth.GetInstalledVoices().First(v=>v.Enabled && v.VoiceInfo.Name.Contains("Helena")).VoiceInfo.Name);
                 var engines=new ISpeechRecognizer[]{new WindowsRecognizer(baseline),new WindowsRecognizer(updated),new WhisperRecognizer(),new WhisperRecognizer(true)};
-                var labels=new[]{"Windows sin frases 1.9","Windows con frases 1.9","Whisper Tiny","Whisper Base"};
+                var labels=new[]{"Windows sin vocabulario de automatizaciones","Windows con vocabulario de automatizaciones","Whisper Tiny","Whisper Base"};
                 var correct=new int[engines.Length];var durations=new double[engines.Length];var totals=new int[engines.Length];
+                var intentTotals=new int[engines.Length];var intentCorrect=new int[engines.Length];
+                var maxMemory=new long[engines.Length];var load=new double[engines.Length];var cpu=new double[engines.Length];
                 var phrases=new[]{"Revisa el estado de mi computadora","Prepara mi entorno de trabajo","Pausa la tarea",
                     "Qué rutinas conoces","Todos los viernes revisa el espacio disponible",
                     "Abre Visual Studio, revisa mis pendientes y después ponte en modo Concentrado",
@@ -31,10 +33,16 @@ namespace BaliDesktop
                 if(candidate)phrases=phrases.Concat(new[]{"Qué es una a pe i","Qué es ese cu ele","Cuánta erre a eme estoy usando",
                     "Qué es una ge pe u","Abre Word y después revisa mis pendientes","Sí, confirma el recordatorio",
                     "Oye Bali, prepara mi resumen del día"}).ToArray();
+                if(personalAgent)phrases=phrases.Concat(new[]{"Oye Bali, organiza mi jornada","Prepara mi entorno de desarrollo",
+                    "Revisa por qué mi computadora está lenta","Ayúdame a retomar este proyecto","Busca si ya resolvimos este error",
+                    "No, me refería al proyecto Atlas","Abre Obsidian y después revisa mis pendientes",
+                    "Explícame primero qué vas a hacer","Cuánto ocupa el archivo equis eme ele",
+                    "Qué es DeepSeek","Abre GitHub y después revisa mis pendientes","Qué es Codex"}).ToArray();
+                if(personalAgent)log.WriteLine("Audio sintético de "+synth.Voice.Name+" · comparación local, sin grabaciones.");
                 foreach(string phrase in phrases)
                 {
                     var pcm=Speak(synth,phrase);
-                    bool withNoise=candidate && phrase.Contains("prepara mi resumen");
+                    bool withNoise=candidate && phrase.Contains("prepara mi resumen") || personalAgent && phrase.Contains("ya resolvimos");
                     if(withNoise)pcm=Mixed(pcm,null,400);
                     log.WriteLine(phrase+(withNoise?" · ruido sintético":""));
                     for(int i=0;i<engines.Length;i++)
@@ -44,16 +52,29 @@ namespace BaliDesktop
                         {
                             var result=engines[i].Recognize(pcm,true,timeout.Token).GetAwaiter().GetResult();
                             totals[i]++;durations[i]+=result.DecodeSeconds;
+                            maxMemory[i]=Math.Max(maxMemory[i],result.PeakBytes);
+                            load[i]+=result.LoadMilliseconds;cpu[i]+=result.CpuSeconds;
                             bool equal=Workflows.Normalize(TechnicalSpeech.Normalize(result.Text,new TechnicalWord[0]))==
                                 Workflows.Normalize(TechnicalSpeech.Normalize(phrase,new TechnicalWord[0]));
                             if(equal)correct[i]++;
+                            var intent=PersonalAgent.Classify(phrase);
+                            if(intent!=null)
+                            {
+                                intentTotals[i]++;
+                                if(PersonalAgent.Classify(result.Text)==intent)intentCorrect[i]++;
+                            }
                             log.WriteLine(String.Format("  {0} · {1} · {2:0.00} s · {3}",labels[i],equal?"exacta":"distinta",result.DecodeSeconds,result.Text??"sin texto"));
                         }
                     }
                     Array.Clear(pcm,0,pcm.Length);
                 }
                 for(int i=0;i<engines.Length;i++)
-                    if(totals[i]>0)log.WriteLine(String.Format("{0}: {1}/{2} exactas, {3:0.00} s media",labels[i],correct[i],totals[i],durations[i]/totals[i]));
+                    if(totals[i]>0)
+                    {
+                        log.WriteLine(String.Format("{0}: {1}/{2} exactas, {3:0.00} s media",labels[i],correct[i],totals[i],durations[i]/totals[i]));
+                        if(personalAgent)log.WriteLine(String.Format("  Objetivos {0}/{1} · carga media {2:0.0} ms · CPU externa media {3:0.00} s · memoria externa pico {4:0.0} MiB",
+                            intentCorrect[i],intentTotals[i],load[i]/totals[i],cpu[i]/totals[i],maxMemory[i]/1048576d));
+                    }
             }
             return 0;
         }

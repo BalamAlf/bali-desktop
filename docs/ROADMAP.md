@@ -1,21 +1,17 @@
-﻿# Evolución
+# Hoja de ruta
 
-## Versiones previstas
+| Versión | Hito |
+| --- | --- |
+| 1.10.1 RC1 | Primera distribución pública. Conversación flotante consolidada. |
+| 1.11 | Contextual Memory. Proyectos, decisiones y preferencias locales. |
+| 1.12 | Personal Agent. Objetivos con planificación, supervisión y comprobación de resultados. |
+| 1.13.0 RC1 | Proactive Intelligence, Optimization & Stability. Segunda distribución candidata. |
+| 1.14 | Connected Intelligence. Validación independiente de integraciones, autenticación y permisos. |
+| 1.15 | Bali Life, Virtual Pet Mode. Modo opcional de mascota virtual. |
+| 2.0 | Unified Bali. Unificación prevista, con su alcance por definir. |
 
-- **1.10.1 Experience & Quality Recovery**. Primera candidata de distribución y conversación flotante consolidada.
-- **1.11 Contextual Memory**.
-- **1.12 Personal Agent**.
-- **1.13 Optimization & Stability**.
-- **2.0 Unified Bali**.
+## Bali Life 1.15
 
-## Después de Adaptive Life 1.1
+Funcionalidad futura aprobada. Se prevé un modo de tipo Tamagotchi dentro de Bali Desktop, desactivado de fábrica. Incluirá alimentación virtual, energía, descanso, entretenimiento y minijuegos, edad digital, evolución, coleccionables, hogar virtual y actividades autónomas.
 
-1. Medir RAM con un arranque en frío equivalente en 1.0 y 1.1.
-2. Validar el ritmo circadiano durante varias semanas de uso y comprobar una suspensión física de Windows.
-3. Probar el primer reconocimiento real por micrófono y revisar los límites de iniciativa con patrones diarios distintos.
-
-
-1. Ampliar las pruebas interactivas de bandeja, DPI mixto, cambios de monitor, accesibilidad y micrófono en español de México.
-2. Afinar los perfiles de movimiento y las prioridades con sesiones largas de uso. Agregar perfiles configurables de reposo y concentración si los patrones de uso lo justifican.
-3. Adoptar un SDK .NET LTS cuando esté disponible y medir la distribución y el rendimiento en frío y tras varias horas.
-4. Definir el contrato con Bali Brain junto a su implementación real. Incorporar autenticación y consentimiento para cada tipo de operación externa.
+Compartirá personalidad y memoria con Bali y será compatible con las cuatro apariencias. Se podrá pausar o desactivar conservando el progreso. El diseño prescinde de muerte virtual y penalizaciones por falta de atención. El modo funcionará localmente, sin consumo adicional de DeepSeek.

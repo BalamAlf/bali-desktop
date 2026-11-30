@@ -1,4 +1,16 @@
-# Galería de Bali Desktop 1.10.1 RC1
+# Galería de Bali Desktop 1.13.0 RC1
+
+| Función | Captura de la candidata |
+| --- | --- |
+| Memoria contextual | [Panel de recuerdos](images/contextual-memory/conocimiento-memoria.png) · [Consulta flotante](images/contextual-memory/memoria-flotante.png) |
+| Agente personal | [Laboratorio de objetivos](images/personal-agent/laboratorio-agente.png) |
+| Diagnóstico de Windows | [Plan pendiente de confirmación](images/personal-agent/objetivo-flotante.png) |
+| Jornada y conversación flotante | [Resultado verificado](images/personal-agent/jornada-verificada.png) |
+| Sugerencias e iniciativa | [Tarjeta junto a Bali](images/proactive-intelligence/sugerencia-jornada.png) · [Ajustes](images/proactive-intelligence/configuracion-iniciativa.png) |
+
+## Apariencias y recorrido flotante
+
+Las siguientes capturas de 1.10.1 RC1 siguen representando las apariencias y los controles de conversación.
 
 | Ventana principal | Conversación |
 | --- | --- |

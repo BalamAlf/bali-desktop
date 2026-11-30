@@ -11,7 +11,7 @@ namespace BaliDesktop
         WorkflowRun LearnableWorkflow()
         {
             return workflows.History.LastOrDefault(r=>r.State==WorkflowState.Complete && r.Origin!="programada" &&
-                !String.IsNullOrEmpty(r.Approval) && r.Plan.Steps.Count>0);
+                !String.IsNullOrEmpty(r.Approval) && r.Plan.Steps.Count>0 && LearnableAgent(r.Plan));
         }
         string SaveWorkflowRoutine(string name,string alias,WorkflowPlan plan)
         {
@@ -22,11 +22,20 @@ namespace BaliDesktop
                 return "Usa un nombre y un alias únicos y breves.";
             if(!workflowWritable || workflows.Level==0 || !toolsRouter.Allowed("rutina"))return "Gestionar rutinas no está habilitado.";
             if(plan==null)return "Primero ejecuta y verifica un plan o selecciona una plantilla.";
+            if(!LearnableAgent(plan))return "El documento o la ventana requieren una selección nueva en cada objetivo.";
             var copy=LocalJson.Clone(plan);
+            ResetRoutineGoal(copy);
             copy.Objective=copy.Intent=name;
             workflows.Routines.Add(new WorkflowRoutine{Name=name,Alias=alias,Plan=copy});
             TrySaveWorkflow();
             return workflowWritable?"Rutina guardada. Puedes ejecutarla con confirmación.":"No se pudo guardar la rutina.";
+        }
+        static void ResetRoutineGoal(WorkflowPlan plan)
+        {
+            if(plan.Goal==null)return;
+            plan.Goal.Id=Guid.NewGuid();plan.Goal.Created=DateTime.UtcNow;
+            plan.Goal.Executions=plan.Goal.PriorVerified=plan.Goal.PauseAfter=plan.Goal.OnlineRequests=0;
+            plan.Goal.OriginalRun=null;
         }
         void RevokeWorkflow(WorkflowRoutine routine)
         {
@@ -82,6 +91,20 @@ namespace BaliDesktop
             ActionButton(actions,"Pedir propuesta de diagnóstico a DeepSeek",()=>RequestWorkflowProposal(goal.Text,report));
             var current=Label("");page.Children.Add(current);
             var resources=Label("");page.Children.Add(resources);
+            var laboratory=(StackPanel)ContextSection(page,"Laboratorio de objetivos",true).Content;
+            var example=Choice(laboratory,"Escenario local",new[]{"Organiza mi jornada","Prepara mi entorno de desarrollo","Revisa por qué mi computadora está lenta","Busca si ya resolvimos este error"});
+            example.SelectedIndex=0;
+            ActionButton(laboratory,"Preparar escenario",()=>
+            {
+                goal.Text=(string)example.SelectedItem;
+                RouteWorkflow(goal.Text,false);
+                report.Text=lastSpoken;
+            });
+            ActionButton(laboratory,"Ver el plan actual",()=>
+            {
+                var plan=workflowCurrent!=null?workflowCurrent.Plan:workflowPending!=null?workflowPending.Plan:null;
+                report.Text=plan==null || plan.Goal==null?"Primero prepara un objetivo.":DescribeAgent(plan);
+            });
             Heading(page,"Rutinas");
             var names=new ListBox{Height=98};page.Children.Add(names);
             var name=Field(page,"Nombre de la rutina");
@@ -117,6 +140,7 @@ namespace BaliDesktop
                 if(MessageBox.Show(panel,"¿Reemplazar los pasos de "+item.Name+"? Deberás volver a autorizar la rutina.","Editar pasos",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
                 RevokeWorkflow(item);
                 item.Plan=LocalJson.Clone(learned.Plan);item.Plan.Intent=item.Plan.Objective=item.Name;
+                ResetRoutineGoal(item.Plan);
                 TrySaveWorkflow();
             });
             ActionButton(routineActions,"Ejecutar",()=>
@@ -128,6 +152,7 @@ namespace BaliDesktop
             ActionButton(routineActions,"Autorizar esta secuencia",()=>
             {
                 var item=routine();if(item==null || item.Disabled || workflows.Level<2)return;
+                if(item.Plan.Goal!=null){report.Text="Este procedimiento requiere confirmación cada vez.";return;}
                 var error=Workflows.Validate(item.Plan,workflows,step=>WorkflowAllowed(step));
                 if(error!=null){report.Text=error;return;}
                 if(MessageBox.Show(panel,"¿Permitir futuras ejecuciones de esta secuencia? "+DescribeWorkflow(item.Plan)+".","Autorizar rutina",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
@@ -195,7 +220,9 @@ namespace BaliDesktop
             history.SelectionChanged+=(s,e)=>
             {
                 var run=history.SelectedItem as WorkflowRun;
-                historyDetails.Text=run==null?"":run.Plan.Objective+"\n"+DescribeWorkflow(run.Plan)+"\n"+
+                historyDetails.Text=run==null?"":run.Plan.Objective+"\n"+(run.Plan.Goal==null?DescribeWorkflow(run.Plan):
+                    DescribeAgent(run.Plan)+"\nPrioridad "+run.Plan.Goal.Priority+" · Consultas externas "+run.Plan.Goal.OnlineRequests+"\n"+
+                    String.Join("\n",run.Plan.Steps.Select(step=>step.Label+" · "+step.Permission+" · "+step.Verification)))+"\n"+
                     String.Join("\n",run.Results.Select(r=>(r.Index+1)+". "+Workflows.Status(r.State)+" · "+r.Note+" · "+r.Milliseconds+" ms"))+
                     (run.Recovery==null?"":"\n"+run.Recovery);
             };

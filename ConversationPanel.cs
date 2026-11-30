@@ -159,6 +159,7 @@ namespace BaliDesktop
         {
             if(text.Length==0 || floatingActive || busyConversation || capture!=null || transcription!=null)return false;
             var running=dialogue.Find(channel);
+            if(RouteAgentControl(text,channel,false))return true;
             if(running!=null && running.Phase==DialoguePhase.Executing)
             {SetDialogueStatus(null,"Este turno sigue en ejecución. Puedes cancelarlo antes de enviar otro.");return false;}
             var previous=routedTurn;
@@ -166,7 +167,7 @@ namespace BaliDesktop
             routedTurn=current;
             try
             {
-                if(TryComputer(text,false) || TryVisual(text,false) || TryDesktop(text,false) || TryConnectorText(text) || TryPersonal(text,false))
+                if(TryContextualMemory(text,false) || TryComputer(text,false) || TryVisual(text,false) || TryDesktop(text,false) || TryConnectorText(text,false) || TryPersonal(text,false))
                     return true;
                 var reply=conversation.Respond(text,settings.Memory);
                 if(reply.Intent!=Intent.Unknown){Respond(text,false,reply);return true;}
@@ -190,6 +191,9 @@ namespace BaliDesktop
         {
             if(busyConversation || capture!=null || transcription!=null) return;
             var snapshot=settings.Intelligence.Snapshot();
+            if(privateMemorySession){snapshot.ShareHistory=false;snapshot.ShareMemories=false;snapshot.VoiceTopicContext=false;}
+            var contextProject=EffectiveMemory==2 && !privateMemorySession?ContextProjectFor(text):null;
+            if(!diagnostic && proposal==null && PrefersShortContext(contextProject))snapshot.Output=Math.Min(snapshot.Output,160);
             ChatContext context;
             string key;
             try
@@ -197,7 +201,8 @@ namespace BaliDesktop
                 if(!snapshot.Enabled || !vault.Exists) throw new ConversationError("Habilita DeepSeek y guarda una API Key.");
                 if(diagnostic) { snapshot.Output=24; snapshot.ShareHistory=snapshot.ShareState=snapshot.ShareHabits=snapshot.ShareMemories=false; }
                 string query=!diagnostic && proposal==null && visual==null && snapshot.VoiceTopicContext?voiceSession.Resolve(text,clock.Elapsed.TotalSeconds,snapshot.VoiceTopicSeconds):text;
-                context=proposalContext??visual??(proposal==null?ContextBuilder.Build(query,snapshot,settings.Memory,session,memoryBook,floating):ToolProposal.Context(text,snapshot));
+                context=proposalContext??visual??(proposal==null?ContextBuilder.Build(query,snapshot,settings.Memory,session,memoryBook,floating,
+                    contextProject==null?Guid.Empty:contextProject.Id):ToolProposal.Context(text,snapshot));
                 key=vault.Read();
             }
             catch(ConversationError ex) { if(floating) SpeakFloatingNotice(ex.Message); else SetDialogueStatus(result,ex.Message); return; }
@@ -405,6 +410,8 @@ namespace BaliDesktop
                     store.Log(String.Format("Voz flotante: audio {0:0.00}s · nivel de voz {1:0.0} dBFS · pico {2:P0} · saturación {3:P1} · realce {4}.",
                         pcm.Length/32000.0,20*Math.Log10(Math.Max(.00001,lastLevels.VoiceRms)),lastLevels.Peak,lastLevels.Clipped,enhance));
                 }
+                voice.MemoryVocabulary=EffectiveMemory==2 && !privateMemorySession?personal.Data.Projects.Where(p=>!p.Archived)
+                    .Take(32).SelectMany(p=>new[]{"retomemos el proyecto "+p.Name,"qué tenemos pendiente en "+p.Name}).ToArray():new string[0];
                 var primary=CurrentStt;
                 bool desktopApproval=floating && !demo && (DesktopRequiresReliableReply() || WorkflowAwaitsAnswer() || VisualAwaitsReply() || ComputerAwaiting);
                 SpeechResult result;

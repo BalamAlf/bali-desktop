@@ -1,5 +1,23 @@
 # Cambios
 
+## 1.13.0 RC1 · Proactive Intelligence, Optimization & Stability
+
+- Segunda candidata de distribución para Windows x64.
+- Sugerencias locales con evidencia de agenda, proyectos, memoria y procedimientos verificados. Se pueden posponer, descartar o convertir en un plan que requiere autorización.
+- Niveles de iniciativa, categorías, horas silenciosas y aprendizaje a partir de reacciones explícitas. La voz espontánea requiere habilitación separada.
+- Recuperación después de reiniciar, con autorización nueva y sin repetir pasos ya verificados.
+- Menor frecuencia de renderizado en modo Libre y de muestreo de diagnóstico con el panel cerrado. La muestra comparable de 45 segundos en Libre registró 0,83 % de CPU frente a 1,23 % en 1.12.
+
+## 1.12 · Personal Agent
+
+- Comprensión de objetivos locales, planificación, ejecución supervisada y verificación de resultados.
+- Pausa, cancelación y reanudación desde la conversación flotante. Guardado explícito de procedimientos verificados.
+
+## 1.11 · Contextual Memory
+
+- Proyectos locales con pendientes, decisiones y preferencias asociadas.
+- Recuperación por términos y entidades, procedencia visible y controles para corregir u olvidar recuerdos.
+
 ## 1.10.1 RC1 · Experience & Quality Recovery
 
 - Primera candidata para Windows x64 con instalador por usuario y ZIP.

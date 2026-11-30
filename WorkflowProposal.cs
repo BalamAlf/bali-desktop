@@ -57,7 +57,7 @@ namespace BaliDesktop
         {
             var context=WorkflowProposal.Context(objective);
             if(context==null){report.Text="Escribe un objetivo breve sin datos personales ni credenciales.";return;}
-            if(!workflowWritable || workflows.Level==0 || workflowCurrent!=null || workflowPending!=null || busyConversation ||
+            if(privateMemorySession || !workflowWritable || workflows.Level==0 || workflowCurrent!=null || workflowPending!=null || busyConversation ||
                 capture!=null || transcription!=null || !settings.Intelligence.Enabled || !settings.Intelligence.Verified || !vault.Exists)
             {report.Text="La propuesta necesita el nivel Asistido, DeepSeek configurado y ningún turno activo.";return;}
             var day=DateTime.Now.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
@@ -66,10 +66,18 @@ namespace BaliDesktop
             if(MessageBox.Show(panel,"¿Enviar este objetivo a DeepSeek? La consulta puede consumir parte de tu presupuesto.","Propuesta de diagnóstico",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
             workflows.OnlineAttempts++;TrySaveWorkflow();
             if(!workflowWritable)return;
+            RunWorkflowProposal(objective,context,report);
+        }
+        void RunWorkflowProposal(string objective,ChatContext context,TextBlock report)
+        {
             RunOnline(objective,false,report,proposal:answer=>
             {
                 var plan=WorkflowProposal.Parse(answer,objective);
                 if(plan==null){report.Text="DeepSeek no devolvió un plan compatible.";return;}
+                plan.Goal=new AgentGoal{Kind="propuesta",Context="Objetivo explícito enviado con autorización",
+                    Acceptance="Cada consulta local debe devolver un resultado comprobable.",OnlineRequests=1,
+                    StepLimit=Math.Min(8,workflows.MaxSteps),Seconds=Math.Min(75,workflows.MaxSeconds),RetryLimit=Math.Min(1,workflows.Retries)};
+                plan.TimeoutSeconds=plan.Goal.Seconds;
                 ProposeWorkflow(plan,"panel",false);
                 report.Text=workflowPending==null?"La propuesta no pasó la validación local.":"Revisa y confirma la propuesta en Automatizaciones.";
             },proposalContext:context);

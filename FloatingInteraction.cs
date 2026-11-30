@@ -261,11 +261,13 @@ namespace BaliDesktop
                 foreach(var button in new[]{floatingVoice,floatingWrite,floatingOptions})button.Foreground=ink;
             }
             StyleCompactSurface();
+            StyleInitiativeSurface();
         }
         void PositionFloatingInteraction()
         {
             if(handle==IntPtr.Zero || closing)return;
             if(floatingActions!=null && floatingActions.IsVisible)PlaceFloatingSurface(floatingActions,134,48,ref actionsBounds);
+            if(initiativeWindow!=null && initiativeWindow.IsVisible)PlaceFloatingSurface(initiativeWindow,304,initiativeHeight,ref initiativeBounds);
             if(compactWindow!=null && compactWindow.IsVisible)QueueCompactLayout();
         }
 

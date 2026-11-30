@@ -20,7 +20,7 @@ namespace BaliDesktop
         CancellationTokenSource readingCancellation;
         TextBox toolPrompt;
         string stagedToolPrompt;
-        double nextPersonalCheck, nextSuggestion=90;
+        double nextPersonalCheck;
         void InitPersonal()
         {
             personal=new PersonalStore(store.Folder);
@@ -58,22 +58,12 @@ namespace BaliDesktop
         {
             if(now<nextPersonalCheck) return;
             nextPersonalCheck=now+2;
+            ContextMemoryTick(now);
             try
             {
                 var local=DateTime.Now;
                 var due=personal.TakeDue(local);
-                if(due.Length==0)
-                {
-                    if(personal.Data.Suggest && now>=nextSuggestion && (settings.Mode==Mode.Libre || settings.Mode==Mode.Interactivo) &&
-                        !floatingActive && capture==null && transcription==null && !busyConversation && !speechPending && !speaking &&
-                        Desktop.Idle()<120 && personal.Data.Items.Any(x=>x.Kind=="Recordatorio" && x.State=="Activo" && x.Date>local && x.Date<=local.AddMinutes(15)))
-                    {
-                        nextSuggestion=now+1800;
-                        life.Cue(Expression.Curiosidad,1,1);
-                        tray.ShowBalloonTip(2500,"Bali","Tienes un recordatorio próximo. Puedes consultar la Agenda.",System.Windows.Forms.ToolTipIcon.None);
-                    }
-                    return;
-                }
+                if(due.Length==0)return;
                 string title=due.Length==1?"Recordatorio de Bali":due.Length+" recordatorios de Bali";
                 string message=due[0].Text;
                 tray.ShowBalloonTip(4500,title,message.Substring(0,Math.Min(180,message.Length)),System.Windows.Forms.ToolTipIcon.Info);
@@ -106,7 +96,7 @@ namespace BaliDesktop
                     case 0: ItemPage(pages[index],false); break;
                     case 1: DesktopCatalogPage(pages[index]);AppPage(pages[index]); break;
                     case 2: DocumentPage(pages[index]); break;
-                    case 3: ItemPage(pages[index],true); break;
+                    case 3: ContextMemoryPage(pages[index]); ItemPage(pages[index],true); break;
                     case 4: ToolPage(pages[index]); break;
                     case 5: DesktopSystemPage(pages[index]); break;
                 }
@@ -383,7 +373,7 @@ namespace BaliDesktop
                 };
                 page.Children.Add(box);
             }
-            Toggle(page,"Sugerir de forma discreta recordatorios próximos",personal.Data.Suggest,n=>personal.Change(x=>x.Suggest=n));
+            Toggle(page,"Sugerir recordatorios próximos cuando la iniciativa esté activada",personal.Data.Suggest,n=>personal.Change(x=>x.Suggest=n));
             var prompt=Field(page,"Petición abierta para proponer acciones");prompt.MaxLength=480;
             toolPrompt=prompt;
             if(stagedToolPrompt!=null) { prompt.Text=stagedToolPrompt; stagedToolPrompt=null; }

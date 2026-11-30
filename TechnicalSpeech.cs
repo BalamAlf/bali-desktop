@@ -26,7 +26,8 @@ namespace BaliDesktop
             "qué es una API","qué es SQL","cuánta RAM estoy utilizando","qué es una GPU","qué es JSON","qué es XML","cuánto usa la CPU",
             "qué aplicaciones tengo instaladas","analiza los archivos temporales","abre Visual Studio",
             "abre Word","abre guord","abre Microsoft Word","abre el editor de Microsoft","abre documentos de Microsoft","inicia Word",
-            "qué es una red privada virtual","para qué sirve una red privada virtual","qué es una uve pé ene"};}}
+            "qué es una red privada virtual","para qué sirve una red privada virtual","qué es una uve pé ene",
+            "qué es DeepSeek","qué es GitHub","qué es Codex","cuánto ocupa el archivo XML"};}}
         public static bool Valid(TechnicalWord row)
         {return row!=null && row.Spoken!=null && row.Written!=null &&
             Regex.IsMatch(row.Spoken,@"^[\p{L}\p{N} .#-]{2,48}$") && Regex.IsMatch(row.Written,@"^[\p{L}\p{N} .#-]{2,48}$") &&

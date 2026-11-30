@@ -18,7 +18,7 @@ namespace BaliDesktop
         public static bool IsFollowUp(string text)
         {
             return Regex.IsMatch(SpokenQuestion.Normalize(text),
-                @"^(?:y\s+)?(?:para qu[eé] sirve|c[oó]mo funciona|qu[eé] ventajas tiene|dame (?:un |otro )?ejemplo|qu[eé] riesgos tiene|c[oó]mo se usa|dime m[aá]s)$");
+                @"^(?:y\s+)?(?:para qu[eé] sirve|c[oó]mo funciona|qu[eé] ventajas tiene|dame (?:un |otro )?ejemplo|qu[eé] riesgos tiene|c[oó]mo se usa|dime m[aá]s|hazlo de otra manera)$");
         }
         public string Resolve(string question,double now,double lifetime)
         {
