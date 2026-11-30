@@ -56,6 +56,11 @@ namespace BaliDesktop
         {dc.DrawRoundedRectangle(Color(color),null,new Rect(x,y,w,h),r,r);}
         void Dot(DrawingContext dc,string color,double x,double y,double rx,double ry)
         {dc.DrawEllipse(Color(color),null,new Point(x,y),rx,ry);}
+        void Glow(DrawingContext dc,string color,double x,double y,double rx,double ry)
+        {
+            var glow=new RadialGradientBrush((System.Windows.Media.Color)ColorConverter.ConvertFromString(color),Colors.Transparent);
+            dc.DrawEllipse(glow,null,new Point(x,y),rx,ry);
+        }
         void Slab(DrawingContext dc,string color,double x,double y,double w,double d,double z=0)
         {Shape(dc,color,Floor(x,y,z),Floor(x+w,y,z),Floor(x+w,y+d,z),Floor(x,y+d,z));}
         void Box(DrawingContext dc,double x,double y,double w,double d,double z,double h,string top,string front,string side)
@@ -86,6 +91,8 @@ namespace BaliDesktop
             }
             Line(dc,"#6992AC",2,Floor(0,1,5),Floor(0,0,5));
             Line(dc,"#527D97",2,Floor(0,0,5),Floor(1,0,5));
+            for(int i=1;i<5;i++)
+                Line(dc,"#3851697C",1,Floor(i*.2,0,109),Floor(i*.2,0,11));
             WindowQuad(dc,"#132437",.19,.61,96,34);
             WindowQuad(dc,night?"#182749":morning?"#88BEC9":"#AD937E",.208,.574,92,38);
             WindowQuad(dc,night?"#365175":"#5C8C9F",.208,.574,56,38);
@@ -101,6 +108,7 @@ namespace BaliDesktop
             Line(dc,"#385C73",2,Floor(0,.21,62),Floor(0,.78,62));
             Line(dc,"#6A95A2",4,Floor(0,.19,34),Floor(0,.80,34));
             Shape(dc,night?"#183A739B":"#30FAD8A3",Floor(.03,.23),Floor(.03,.75),Floor(.47,.89),Floor(.42,.37));
+            if(!night)Shape(dc,"#21F5E6AB",Floor(.06,.25),Floor(.06,.68),Floor(.33,.78),Floor(.30,.33));
 
             // A framed print and cabinet behind the workstation.
             Shape(dc,"#1C293D",Floor(.48,0,92),Floor(.64,0,92),Floor(.64,0,60),Floor(.48,0,60));
@@ -112,23 +120,37 @@ namespace BaliDesktop
             Plant(dc,.11,.14,0);
 
             // Bed, quilt and pillow.
+            var bedShade=Floor(.27,.71);
+            Glow(dc,"#94131828",bedShade.X,bedShade.Y+13,86,32);
             Box(dc,.12,.56,.29,.31,0,13,"#526173","#263449","#384456");
             Box(dc,.12,.56,.29,.065,8,27,"#637389","#33425A","#445773");
             Box(dc,.135,.63,.26,.21,13,9,"#C4ADAB","#617186","#88949C");
             Box(dc,.143,.72,.246,.112,22,3,night?"#877893":"#A98898","#766980","#BC9BA0");
             Line(dc,"#E3C2B7",2,Floor(.15,.747,25),Floor(.386,.747,25));
+            for(int i=0;i<5;i++)Line(dc,"#53F1D3CA",.9,Floor(.16+i*.044,.76,25),Floor(.16+i*.044,.816,25));
             Box(dc,.16,.637,.105,.062,22,5,"#DED0C9","#9B9BA9","#B4AEB4");
             Box(dc,.30,.637,.07,.062,22,5,"#B3B5C9","#748296","#A1A7B9");
 
             // PC, keyboard and chair.
-            Box(dc,.43,.15,.30,.16,0,29,"#957A72","#384558","#5B5360");
+            var deskShade=Floor(.58,.24);
+            Glow(dc,"#88101828",deskShade.X,deskShade.Y+12,67,30);
+            Box(dc,.44,.16,.033,.13,0,25,"#516879","#303A4C","#5B616D");
+            Box(dc,.68,.16,.043,.14,0,25,"#546477","#374355","#646C77");
+            Box(dc,.43,.15,.30,.16,25,4,"#AD8C7C","#574E59","#70606A");
+            Box(dc,.442,.176,.039,.061,29,4,"#C6B39C","#867F84","#9C8C83");
             Box(dc,.485,.162,.182,.075,29,4,"#30485E","#243448","#435569");
             Shape(dc,"#132335",Floor(.485,.199,57),Floor(.665,.199,57),Floor(.665,.199,35),Floor(.485,.199,35));
             Shape(dc,night?"#487FA3":"#5DA2B7",Floor(.496,.201,53),Floor(.655,.201,53),Floor(.655,.201,39),Floor(.496,.201,39));
+            if(night)
+            {
+                var screen=Floor(.58,.204,46);
+                Glow(dc,"#6064BDE6",screen.X,screen.Y,44,29);
+            }
             Line(dc,"#B8F4F0",2,Floor(.515,.202,47),Floor(.60,.202,47));
             Line(dc,"#80D4E5",2,Floor(.515,.202,43),Floor(.555,.202,43));
             Slab(dc,"#A3ABB3",.51,.25,.105,.042,30);
             Box(dc,.56,.345,.092,.09,0,13,"#688F9B","#263C55","#48697D");
+            Box(dc,.56,.413,.092,.022,12,11,"#6E8F9C","#344F67","#48697D");
 
             // Rug, controller, and feeding and charging dock.
             Slab(dc,"#374B68",.49,.53,.32,.39);
@@ -143,13 +165,14 @@ namespace BaliDesktop
             var feed=Floor(.886,.548,20);
             Dot(dc,"#B6E2D3",feed.X,feed.Y,10,5);
             Dot(dc,"#36596A",feed.X,feed.Y,6,2.6);
+            if(night)Glow(dc,"#6590EADC",feed.X,feed.Y+4,29,16);
             Line(dc,"#99E6DD",2,Floor(.84,.665,14),Floor(.925,.665,14));
             Plant(dc,.88,.864,0);
 
             // Pendant and wall lighting.
             var lamp=Floor(.77,0,83);
             Line(dc,"#526679",1,new Point(lamp.X,lamp.Y-28),lamp);
-            Dot(dc,night?"#45D7A174":"#2BEFC39C",lamp.X,lamp.Y+20,41,35);
+            Glow(dc,night?"#B5D7A174":"#54EFC39C",lamp.X,lamp.Y+24,59,61);
             Panel(dc,"#F1CA9F",lamp.X-9,lamp.Y-1,18,4,2);
             Line(dc,night?"#EBA272":"#DEBB9B",2,Floor(.69,0,39),Floor(.90,0,39));
         }

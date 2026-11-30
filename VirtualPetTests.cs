@@ -75,6 +75,24 @@ namespace BaliDesktop
                 Check(LivingRoomArt.AtHour(6)==RoomLight.Morning && LivingRoomArt.AtHour(12)==RoomLight.Afternoon &&
                     LivingRoomArt.AtHour(19)==RoomLight.Night && LivingRoomArt.AtHour(5)==RoomLight.Night,
                     "El ciclo local distingue mañana, tarde y noche",log);
+                var zones=Enum.GetValues(typeof(RoomZone)).Cast<RoomZone>().Where(z=>z!=RoomZone.Unknown).ToArray();
+                var obstacles=new[]{new Rect(.12,.56,.29,.31),new Rect(.43,.15,.30,.16),new Rect(.81,.48,.15,.23),
+                    new Rect(.60,.78,.15,.075),new Rect(.56,.345,.092,.09)};
+                bool clear=true;
+                foreach(var from in zones)foreach(var to in zones.Where(z=>z!=from))
+                {
+                    var tiles=RoomRoute.Tiles(from,to).ToArray();
+                    for(int i=1;i<tiles.Length;i++)
+                        for(int sample=0;sample<=20;sample++)
+                        {
+                            var point=tiles[i-1]+(tiles[i]-tiles[i-1])*(sample/20d);
+                            clear&=!obstacles.Any(r=>r.Contains(point));
+                        }
+                    var path=new RoomRoute(from,to);
+                    double heading;
+                    clear&=path.Distance>0 && (path.At(path.Distance,out heading)-RoomRoute.Foot(to)).Length<.001;
+                }
+                Check(clear,"Las rutas de los pies conectan las zonas y evitan las huellas de los muebles",log);
                 return 0;
             }
             catch(Exception error){log.WriteLine(error);return 1;}
@@ -87,7 +105,7 @@ namespace BaliDesktop
         int petTestStage;
         double petTestAt,petTestCpu;
         int testAnimationFrames;
-        bool witnessedTravel;
+        bool witnessedTravel,capturedWalking;
         const double SampleFor=8;
 
         void PetMeasure(string label,double now)
@@ -133,45 +151,67 @@ namespace BaliDesktop
                         OpenPetLife();
                         SetRoomLighting(RoomLight.Morning,now,true);nextRoomClock=now+90;
                         SmartResult(petWindow.WindowStyle==WindowStyle.None && panel==null && petBars.Length==5 &&
-                            roomArt.IsVisible && roomFace.IsVisible,"WPF abre la habitación con el rostro compartido y cinco necesidades discretas");
+                            roomArt.IsVisible && roomFace.IsVisible && roomRobot.IsVisible && roomRobot.Stance==RoomStance.Stand,
+                            "WPF dibuja el cuerpo completo de pie con el rostro compartido");
+                        PetSample(now);petTestStage=22;break;
+                    case 22:
+                        if(now-petTestAt<5)return;
+                        PetMeasure("Habitación abierta, de pie",now);
+                        Capture(petWindow,"bali-cuerpo-de-pie.png");
                         var food=life.PetProgress.Food;
                         PetClickTest(PetTestButton(roomCanvas,"Estación de alimentación y recarga"));
                         SmartResult(petFoodRow.IsVisible && petFoodRow.Children.Count==5,"El objeto de alimentación revela sus cinco opciones");
                         PetClickTest(PetTestButton(petFoodRow,"Manzana"));
                         SmartResult(life.PetProgress.Food>food && life.PetProgress.Activity==PetActivity.Comer && life.PetProgress.Zone==RoomZone.Station,
                             "Alimentar cambia el estado virtual y el destino");
-                        PetSample(now);petTestStage++;break;
+                        PetSample(now);petTestStage=3;break;
                     case 3:
                         if(face.SpeechMouth.HasValue && face.SpeechMouth.Value.Opening>.10)testAnimationFrames++;
                         if(roomTravelAt>=0 && roomPosition!=roomFrom && roomPosition!=roomTo)witnessedTravel=true;
+                        if(!capturedWalking && roomRobot.Stance==RoomStance.Walk && Math.Abs(roomRobot.Gait)>.55)
+                        {Capture(petWindow,"bali-caminando.png");capturedWalking=true;}
                         if(now-petTestAt<1.65)return;
                         PetMeasure("Habitación visible con movimiento",now);
                         SmartResult(testAnimationFrames>5,"El rostro de Bali anima una mordida mientras la voz está inactiva");
-                        SmartResult(witnessedTravel && roomPosition==RoomAnchor(RoomZone.Station),"Se observan posiciones intermedias y llegada a la estación");
+                        SmartResult(capturedWalking && witnessedTravel && roomPosition==RoomAnchor(RoomZone.Station),
+                            "La marcha articula el cuerpo durante la ruta y llega a la estación");
                         var styles=Enum.GetValues(typeof(FaceStyle)).Cast<FaceStyle>().ToArray();
                         bool all=true;
                         foreach(var style in styles){ChangeAppearance(style);all&=face.StyleVariant==style && roomFace.StyleVariant==style;}
                         SmartResult(all && PetPanelVisible,"La representación de la habitación sigue las cuatro apariencias de Bali");
                         ChangeAppearance(FaceStyle.Minimalista);
-                        Capture(petWindow,"living-room-dia.png");
                         PetClickTest(PetTestButton(roomCanvas,"Computadora virtual"));
                         SmartResult(life.PetProgress.Activity==PetActivity.Computadora && life.PetProgress.Zone==RoomZone.Desk &&
                             chatService==null,"La computadora de la habitación activa una actividad local");
+                        petTestStage=31;break;
+                    case 31:
+                        if(roomTravelAt>=0 || roomRobot.Stance!=RoomStance.Sit || now-roomPoseAt<.48)return;
+                        SmartResult(roomPosition==RoomAnchor(RoomZone.Desk),"Bali llega al escritorio y se sienta");
+                        Capture(petWindow,"bali-escritorio.png");
                         PetClickTest(PetTestButton(roomCanvas,"Ventana · observar"));
                         SmartResult(life.PetProgress.Zone==RoomZone.Window,"La ventana inicia la observación virtual");
                         PetClickTest(PetTestButton(roomCanvas,"Cama · descansar"));
                         SmartResult(life.PetProgress.Activity==PetActivity.Dormir && life.PetProgress.Zone==RoomZone.Bed,"La cama inicia el descanso");
+                        PetSample(now);petTestStage=32;break;
+                    case 32:
+                        if(roomTravelAt>=0 || roomRobot.Stance!=RoomStance.Sleep || now-roomPoseAt<.5)return;
+                        SmartResult(roomPosition==RoomAnchor(RoomZone.Bed) && roomRobot.Head.Opacity<1,"Bali adopta una postura horizontal al llegar a la cama");
+                        PetSample(now);petTestStage=33;break;
+                    case 33:
+                        if(now-petTestAt<2.5)return;
+                        PetMeasure("Habitación abierta, descansando",now);
+                        Capture(petWindow,"bali-durmiendo.png");
                         PetClickTest(PetTestButton(petActionRow,"Despertar"));
                         PetClickTest(roomPet);
                         SmartResult(life.PetProgress.Activity==PetActivity.Cariño,"Acariciar al personaje en la escena conserva su zona");
                         SetRoomLighting(RoomLight.Night,now);
                         PetClickTest(PetTestButton(roomCanvas,"Zona de juegos · memoria visual"));
-                        PetSample(now);petTestStage++;break;
+                        PetSample(now);petTestStage=4;break;
                     case 4:
                         if(petPreviewAt>=0 || roomLightAt>=0)return;
                         PetMeasure("Habitación y minijuego durante transición lumínica",now);
                         SmartResult(roomLight==RoomLight.Night && roomPeriod.Text=="Noche","El escenario completa la transición gradual a la noche");
-                        Capture(petWindow,"living-room-noche.png");
+                        Capture(petWindow,"bali-habitacion-nocturna.png");
                         foreach(int symbol in life.PetProgress.Sequence.ToArray())PetClickTest(petSymbols[symbol]);
                         SmartResult(life.PetProgress.GamesWon==1 && petGameHint.Text.Contains("completa"),"Secuencia WPF completa durando tres símbolos y concede puntos locales");
                         var score=life.PetProgress.Experience;

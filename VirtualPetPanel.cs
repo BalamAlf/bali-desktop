@@ -159,7 +159,7 @@ namespace BaliDesktop
             petSurface.Background=LightTheme?ColorOf("#F8FAFC"):FloatingFill;
             petSurface.BorderBrush=LightTheme?ColorOf("#7898AB"):FloatingEdge;
             petWindow.Foreground=LightTheme?ColorOf("#17384D"):FloatingInk;
-            roomFace.StyleVariant=settings.Appearance;
+            roomRobot.StyleVariant=settings.Appearance;
             foreach(var meter in petBars){meter.Foreground=LightTheme?ColorOf("#25758E"):FloatingInk;meter.Background=LightTheme?ColorOf("#DAE6EF"):ColorOf("#314758");}
         }
         void DoPetAction(PetActivity action,Expression expression)

@@ -101,8 +101,16 @@ namespace BaliDesktop
             if(p.Activity==PetActivity.Recargar && utc<p.ActivityUntil)
                 p.Energy=Meter(p.Energy+4*minutes);
             if(utc<p.ActivityUntil)return true;
+            if(p.Activity!=PetActivity.Tranquilo && p.Food>=55 && p.Energy>=56 && p.Rest>=64)
+            {
+                p.Activity=PetActivity.Tranquilo;
+                p.ActivityUntil=utc.AddSeconds(24+24*Profile.Traits.Calm);
+                return true;
+            }
             var activity=ChooseRoomActivity(utc.ToLocalTime().Hour,occupied);
-            MoveWithinRoom(activity,utc.AddMinutes(activity==PetActivity.Tranquilo?1:2));
+            double dwell=activity==PetActivity.Dormir?120:activity==PetActivity.Recargar?90:
+                activity==PetActivity.Tranquilo?45:65+70*Profile.Traits.Calm+(utc.Minute%3)*13;
+            MoveWithinRoom(activity,utc.AddSeconds(dwell));
             switch(activity)
             {
                 case PetActivity.Comer:p.Food=Meter(p.Food+10);break;

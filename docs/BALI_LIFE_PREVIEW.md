@@ -1,4 +1,39 @@
-# Bali Life Preview 2 — Living Room
+# Bali Life Preview 3 — Embodied Life & Visual Quality
+
+Rama local `experimental/bali-life-preview`. Base de la habitación en `7f98d88`. Ejecutable Windows x64 en `dist/bali-life-preview-3/BaliDesktop.exe`. La compilación de Preview 2 sigue disponible en `dist/bali-life-preview-2/BaliDesktop.exe`.
+
+La versión quedó abierta con el perfil habitual y la mascota flotante como única ventana visible. Se conservó la preferencia activa de Bali Life. La habitación se abre desde el menú contextual de la mascota. El registro quedó en `evidence/bali-life-preview-3/arranque-habitual.txt`.
+
+## Cuerpo y habitación
+
+Bali tiene torso, articulaciones, manos, piernas, pies y un indicador luminoso en el pecho dentro de la habitación. El rostro sigue leyendo el motor de expresiones, la locución y las cuatro apariencias de la mascota flotante. El cuerpo, original y vectorial, se dibuja en WPF y comparte un sistema de poses para las cuatro apariencias.
+
+La marcha alterna los apoyos y coordina brazos y piernas. La orientación cambia según el tramo que recorre. Bali llega al escritorio antes de sentarse, mueve las manos al usarlo y se acuesta al llegar a la cama. Hay poses para comer, jugar, recibir cariño, recargar y despertar. Las rutas usan puntos fijos y un corredor para mantener los pies fuera de las huellas de los muebles. La habitación usa sombras de contacto, luz cálida nocturna, reflejos de pantalla y una estación iluminada.
+
+El motor de Bali Life conserva los indicadores, el progreso y las decisiones locales. Las actividades autónomas alternan con pausas y duran distinto según la actividad, la personalidad y el momento. El cuerpo y la interpolación de luz se actualizan únicamente con la habitación visible. En reducción de movimiento se aplica la pose de destino.
+
+## Capturas de Preview 3
+
+Capturas reales de la aplicación WPF con un perfil sintético. La prueba seleccionó mañana y noche para reproducir ambas iluminaciones.
+
+[De pie](images/bali-life-preview/bali-cuerpo-de-pie.png) · [Caminando](images/bali-life-preview/bali-caminando.png) · [Durmiendo](images/bali-life-preview/bali-durmiendo.png) · [En el escritorio](images/bali-life-preview/bali-escritorio.png) · [Habitación nocturna](images/bali-life-preview/bali-habitacion-nocturna.png)
+
+## Verificación y rendimiento de Preview 3
+
+Pasaron 18 comprobaciones de reglas y 19 de WPF con perfiles sintéticos. Las pruebas comprobaron las rutas entre zonas y el estado corporal en marcha, en el escritorio y en la cama. Se verificaron las cuatro apariencias, la transición de luz, los objetos, la recuperación de zona y partida, y una respuesta del asistente en Concentrado con necesidades lúdicas bajas. Las pruebas generaron cero solicitudes a DeepSeek. Los registros están en `evidence/bali-life-preview-3`.
+
+| Fase WPF | Duración | CPU del equipo | RAM residente |
+| --- | ---: | ---: | ---: |
+| Bali Life desactivado | 8,0 s | 2,03 % | 147,5 MiB |
+| Activado con la habitación cerrada | 8,0 s | 0,49 % | 161,4 MiB |
+| Habitación abierta, de pie | 5,0 s | 0,80 % | 197,4 MiB |
+| Caminando hacia la estación | 1,7 s | 1,16 % | 210,1 MiB |
+| Descansando en la cama | 2,5 s | 0,67 % | 209,1 MiB |
+| Transición nocturna y minijuego | 3,1 s | 2,94 % | 245,5 MiB |
+
+Los tramos son consecutivos y la muestra de marcha incluye la captura. Quedan pendientes las mediciones prolongadas y la validación manual del encuadre en otros monitores. Las pruebas de navegación verifican las huellas de los muebles sobre el piso, y las poses de interacción usan puntos fijos.
+
+## Referencia de Preview 2 — Living Room
 
 Rama local `experimental/bali-life-preview`. La habitación continúa desde la primera Preview, commit `8186a70`. El ejecutable nuevo está en `dist/bali-life-preview-2/BaliDesktop.exe`. El ejecutable de la primera Preview sigue en `dist/bali-life-preview/BaliDesktop.exe`.
 

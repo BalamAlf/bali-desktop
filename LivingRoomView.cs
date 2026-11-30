@@ -2,6 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using Automation=System.Windows.Automation.AutomationProperties;
 
 namespace BaliDesktop
@@ -10,13 +11,17 @@ namespace BaliDesktop
     {
         LivingRoomArt roomArt;
         Face roomFace;
+        RoomRobot roomRobot;
+        Ellipse roomShadow;
         Button roomPet;
         Canvas roomCanvas;
         TextBlock roomPeriod;
         RoomZone roomDestination;
         RoomLight roomLight,roomPreviousLight;
-        double roomLightAt=-1,roomTravelAt=-1,nextRoomClock;
+        double roomLightAt=-1,roomTravelAt=-1,nextRoomClock,nextRoomFrame,roomPoseAt,roomHeading;
         Point roomFrom,roomPosition,roomTo;
+        RoomRoute roomRoute;
+        RoomStance roomStance;
         bool foodMenuOpen;
 
         Viewbox CreateLivingRoom()
@@ -29,9 +34,14 @@ namespace BaliDesktop
             RoomSpot("Estación de alimentación y recarga",337,236,76,60,OpenRoomFood);
             RoomSpot("Zona de juegos · memoria visual",214,253,111,61,BeginPetGame);
             RoomSpot("Ventana · observar",111,69,123,100,()=>DoPetAction(PetActivity.ObservarVentana,Expression.Curiosidad));
-            roomFace=new Face(expressions,settings.Appearance){Width=82,Height=82,Options=settings.Experience};
-            roomPet=RoomSpot("Bali · acariciar",0,0,82,82,()=>DoPetAction(PetActivity.Cariño,Expression.Alegría));
-            roomPet.Content=roomFace;
+            var shadowBrush=new RadialGradientBrush(Color.FromArgb(125,5,12,22),Color.FromArgb(0,5,12,22));
+            shadowBrush.Freeze();
+            roomShadow=new Ellipse{Width=56,Height=18,Fill=shadowBrush,IsHitTestVisible=false};
+            roomCanvas.Children.Add(roomShadow);
+            roomRobot=new RoomRobot(expressions,settings.Appearance,settings.Experience);
+            roomFace=roomRobot.Head;
+            roomPet=RoomSpot("Bali · acariciar",0,0,RoomRobot.BodyWidth,RoomRobot.BodyHeight,()=>DoPetAction(PetActivity.Cariño,Expression.Alegría));
+            roomPet.Content=roomRobot;
             return new Viewbox{Stretch=Stretch.Uniform,Margin=new Thickness(0,0,0,7),Child=roomCanvas};
         }
 
@@ -51,25 +61,16 @@ namespace BaliDesktop
             foodMenuOpen=!foodMenuOpen;RefreshPetLife();
         }
 
-        static Point RoomAnchor(RoomZone zone)
-        {
-            switch(zone)
-            {
-                case RoomZone.Bed:return LivingRoomArt.Floor(.31,.77,25);
-                case RoomZone.Desk:return LivingRoomArt.Floor(.56,.37,5);
-                case RoomZone.Station:return LivingRoomArt.Floor(.76,.61);
-                case RoomZone.Game:return LivingRoomArt.Floor(.58,.75);
-                case RoomZone.Window:return LivingRoomArt.Floor(.16,.39);
-                case RoomZone.Explore:return LivingRoomArt.Floor(.82,.81);
-                default:return LivingRoomArt.Floor(.42,.43);
-            }
-        }
+        static Point RoomAnchor(RoomZone zone){return RoomRoute.Foot(zone);}
 
         void ShowRoomState(double now)
         {
             roomDestination=life.PetProgress.Zone;
             roomTravelAt=-1;
             MoveRoomActor(RoomAnchor(roomDestination));
+            roomStance=StanceFor(life.PetProgress.Activity);
+            roomPoseAt=now-1;
+            PaintRoomRobot(now,0);
             SetRoomLighting(LivingRoomArt.AtHour(DateTime.Now.Hour),now,true);
             nextRoomClock=now+15;
         }
@@ -78,7 +79,8 @@ namespace BaliDesktop
         {
             roomPosition=position;
             Canvas.SetLeft(roomPet,position.X-roomPet.Width/2);
-            Canvas.SetTop(roomPet,position.Y-roomPet.Height+13);
+            Canvas.SetTop(roomPet,position.Y-RoomRobot.FootY);
+            Canvas.SetLeft(roomShadow,position.X-roomShadow.Width/2);Canvas.SetTop(roomShadow,position.Y-8);
         }
 
         void SetRoomLighting(RoomLight next,double now,bool immediate=false)
@@ -93,6 +95,8 @@ namespace BaliDesktop
 
         void TickLivingRoom(double now)
         {
+            if(now<nextRoomFrame)return;
+            nextRoomFrame=now+(roomLightAt>=0 || roomTravelAt>=0?.045:.085);
             if(now>=nextRoomClock)
             {
                 nextRoomClock=now+15;
@@ -105,25 +109,53 @@ namespace BaliDesktop
                 if(progress>=1)roomLightAt=-1;
             }
             var target=life.PetProgress.Zone;
-            if(target!=roomDestination)
+            if(target!=roomDestination && roomTravelAt<0)
             {
-                roomDestination=target;roomFrom=roomPosition;roomTo=RoomAnchor(target);
+                roomRoute=new RoomRoute(roomDestination,target);
+                roomFrom=roomPosition;roomTo=RoomAnchor(target);
+                roomDestination=target;
                 roomTravelAt=now;
             }
+            double distance=0;
             if(roomTravelAt>=0)
             {
-                double progress=settings.Experience.ReduceMotion?1:Math.Min(1,(now-roomTravelAt)/1.45);
-                var via=new Point(310,216);
-                MoveRoomActor(progress<.52?MixRoom(roomFrom,via,EaseRoom(progress/.52)):
-                    MixRoom(via,roomTo,EaseRoom((progress-.52)/.48)));
-                if(progress>=1)roomTravelAt=-1;
+                double duration=Math.Max(.55,roomRoute.Distance/109);
+                double progress=settings.Experience.ReduceMotion?1:Math.Min(1,(now-roomTravelAt)/duration);
+                distance=roomRoute.Distance*progress;
+                double heading;
+                MoveRoomActor(roomRoute.At(distance,out heading));
+                roomHeading+=(heading-roomHeading)*.26;
+                if(progress>=1){MoveRoomActor(roomTo);roomTravelAt=-1;}
             }
+            var stance=roomTravelAt>=0?RoomStance.Walk:StanceFor(life.PetProgress.Activity);
+            if(roomStance!=stance){roomStance=stance;roomPoseAt=now;}
+            PaintRoomRobot(now,distance);
+        }
+
+        void PaintRoomRobot(double now,double distance)
+        {
+            double progress=settings.Experience.ReduceMotion?1:EaseRoom(Math.Min(1,Math.Max(0,(now-roomPoseAt)/.32)));
+            roomShadow.Opacity=roomStance==RoomStance.Sleep?1-progress*.85:1;
             roomFace.SpeechMouth=face.SpeechMouth;
-            roomFace.InvalidateVisual();
+            roomRobot.Animate(roomStance,progress,distance,roomStance==RoomStance.Sit?.85:roomHeading,now,settings.Experience.ReduceMotion);
         }
 
         static double EaseRoom(double t){return t*t*(3-2*t);}
-        static Point MixRoom(Point a,Point b,double t){return a+(b-a)*t;}
+
+        static RoomStance StanceFor(PetActivity activity)
+        {
+            switch(activity)
+            {
+                case PetActivity.Dormir:return RoomStance.Sleep;
+                case PetActivity.Computadora:return RoomStance.Sit;
+                case PetActivity.Comer:return RoomStance.Eat;
+                case PetActivity.Jugar:return RoomStance.Play;
+                case PetActivity.Cariño:return RoomStance.Affection;
+                case PetActivity.Recargar:return RoomStance.Charge;
+                case PetActivity.Despertar:return RoomStance.Wake;
+                default:return RoomStance.Stand;
+            }
+        }
 
         static string RoomActivity(PetActivity activity)
         {
