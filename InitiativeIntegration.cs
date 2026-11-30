@@ -30,7 +30,7 @@ namespace BaliDesktop
         Action refreshInitiatives;
         bool ProactiveBusy {get{return floatingActive || busyConversation || speaking || speechPending || capture!=null ||
             transcription!=null || desktopWork!=null || workflowCurrent!=null;}}
-        bool InitiativeOccupied {get{return ProactiveBusy || privateMemorySession || workflowPending!=null || desktopPending!=null ||
+        bool InitiativeOccupied {get{return ProactiveBusy || PetPanelVisible || privateMemorySession || workflowPending!=null || desktopPending!=null ||
             visualWork!=null || computerWork!=null || dictationActive || AgentAwaitsClarification ||
             panel!=null && panel.IsActive || compactWindow!=null && compactWindow.IsVisible && compactWindow.WindowState!=WindowState.Minimized;}}
 
@@ -145,6 +145,8 @@ namespace BaliDesktop
             if(utc-resourceSampleAt<TimeSpan.FromMinutes(7))
             {facts.HighSamples=initiativeLowMemory;facts.LowDisk=initiativeDiskLow;}
             facts.LongSession=initiativeActiveSeconds>=3600;
+            facts.PetInvitation=life.PetRunning && life.PetProgress.Sequence==null && life.PetProgress.Fun<58 &&
+                life.PetProgress.Energy>=55 && life.PetProgress.Activity!=PetActivity.Dormir;
             facts.Returned=returned && idle<30 && life.Profile.Hours[local.Hour].Active>0;
             facts.Affinity=Math.Max(0,Math.Min(1,(life.Profile.InteractionNeed+settings.Autonomy)/2));
             return facts;
@@ -355,6 +357,9 @@ namespace BaliDesktop
                     DesktopReply("Dime si prefieres respuestas breves o detalladas. Puedes revisar los recuerdos en Conocimiento.",floating);return;
                 case InitiativeAction.None:
                     DesktopReply("Queda como sugerencia. Puedes decidir cuándo te conviene.",floating);return;
+                case InitiativeAction.Pet:
+                    if(life.PetRunning){OpenPetLife();DesktopReply("Puedes iniciar la partida desde Bali Life.",floating);return;}
+                    break;
             }
             if(plan==null){DesktopReply("El contexto autorizado cambió. Revisa los permisos o los datos del objetivo.",floating);return;}
             ProposeWorkflow(plan,origin,floating);

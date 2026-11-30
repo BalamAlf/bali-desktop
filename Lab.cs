@@ -58,6 +58,7 @@ namespace BaliDesktop
             var events=Label("");
             page.Children.Add(events);
             AddSimulation(page);
+            PetSettings(page);
             AddProactiveLab(page);
 
             var updates=new DispatcherTimer { Interval=TimeSpan.FromSeconds(1) };

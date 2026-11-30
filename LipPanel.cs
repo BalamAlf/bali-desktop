@@ -78,7 +78,7 @@ namespace BaliDesktop
             if(speaking) mouth=lips.Sample(timing);
             else if(speechPending || busyConversation || capture!=null || transcription!=null || timing<closeMouthUntil)
                 mouth=MouthPose.Shape(MouthShape.Cerrada);
-            face.SpeechMouth=mouth;
+            face.SpeechMouth=mouth??PetBite();
             if(conversationFace!=null) conversationFace.SpeechMouth=mouth;
             if(!LipLabVisible) return;
             var comparison=manualLipPreview?MouthPose.Shape(previewShape):mouth??MouthPose.Shape(MouthShape.Cerrada);

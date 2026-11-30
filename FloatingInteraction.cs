@@ -262,12 +262,14 @@ namespace BaliDesktop
             }
             StyleCompactSurface();
             StyleInitiativeSurface();
+            StylePetLife();
         }
         void PositionFloatingInteraction()
         {
             if(handle==IntPtr.Zero || closing)return;
             if(floatingActions!=null && floatingActions.IsVisible)PlaceFloatingSurface(floatingActions,134,48,ref actionsBounds);
             if(initiativeWindow!=null && initiativeWindow.IsVisible)PlaceFloatingSurface(initiativeWindow,304,initiativeHeight,ref initiativeBounds);
+            if(PetPanelVisible)PlaceFloatingSurface(petWindow,PetPanelWidth,petPanelHeight,ref petPanelBounds);
             if(compactWindow!=null && compactWindow.IsVisible)QueueCompactLayout();
         }
 

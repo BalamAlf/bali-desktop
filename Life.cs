@@ -37,6 +37,7 @@ namespace BaliDesktop
         [DataMember] public bool ConsequenceLearning=true;
         [DataMember] public IntelligenceSettings Intelligence=new IntelligenceSettings();
         [DataMember] public Memory Memory = new Memory();
+        [DataMember(EmitDefaultValue=false)] public VirtualPetProgress VirtualPet;
         [OnDeserializing] void Defaults(StreamingContext context)
         {
             var defaults = new Settings();
@@ -62,6 +63,7 @@ namespace BaliDesktop
             this.cognitive=cognitive;
             learner=new BaliLearningEngine(settings.Memory.Cognitive);
             Candidates=new DecisionScore[0];
+            ValidatePet();
         }
         public static double Limit(double n) { return Math.Max(0, Math.Min(1, n)); }
         static double Approach(double value, double target, double rate) { return value + (target-value)*Limit(rate); }

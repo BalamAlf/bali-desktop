@@ -9,7 +9,7 @@ using System.Text;
 namespace BaliDesktop
 {
     enum InitiativeCategory { Productividad=1, Automatización=2, Conocimiento=4, Mantenimiento=8, Compañía=16, Bienestar=32 }
-    enum InitiativeAction { Day, Project, Procedure, Diagnose, Error, Review, None }
+    enum InitiativeAction { Day, Project, Procedure, Diagnose, Error, Review, None, Pet }
     enum InitiativeReaction { None, Accept, Reject, Later, Never, More, Quiet, Why, Help }
 
     sealed class Initiative
@@ -37,7 +37,7 @@ namespace BaliDesktop
         public Guid Project;
         public DateTime ProjectActivity;
         public string ProcedureId, ProcedureKey, ReminderKey, ErrorKey;
-        public bool Interrupted, Contradiction, Returned, LongSession, Composed, LowDisk;
+        public bool Interrupted, Contradiction, Returned, LongSession, Composed, LowDisk, PetInvitation;
         public double Affinity;
     }
 
@@ -89,6 +89,9 @@ namespace BaliDesktop
             if(f.LongSession)
                 yield return New("descanso",InitiativeCategory.Bienestar,InitiativeAction.None,"Llevas un rato trabajando. Si te sirve, puedes hacer una pausa.",
                     "Actividad reciente en la sesión durante al menos una hora.",.84,.67,.41,.80,utc.AddHours(2));
+            if(f.PetInvitation)
+                yield return New("bali-life-memoria",InitiativeCategory.Compañía,InitiativeAction.Pet,"¿Jugamos una partida corta de memoria visual?",
+                    "Bali Life está activo, hay energía virtual y una partida puede subir la diversión.",.87,.70,.27,.84,utc.AddHours(18));
             if(f.Returned)
                 yield return New("saludo",InitiativeCategory.Compañía,InitiativeAction.None,local.Hour<12?"Buenos días. Qué gusto verte.":"Qué gusto verte de vuelta.",
                     "Regreso tras una pausa y una hora habitual de interacción.",.84,.56,.35,.64+f.Affinity*.20,utc.AddMinutes(12));

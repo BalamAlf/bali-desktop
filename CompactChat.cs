@@ -505,6 +505,7 @@ namespace BaliDesktop
             add(menu,"Hablar con Bali",ToggleFloatingVoice);
             add(menu,"Escribir a Bali",OpenFloatingWriting);
             add(menu,"Acciones de Bali",FocusFloatingActions);
+            if(life.PetProgress!=null && life.PetProgress.Enabled)add(menu,"Bali Life",OpenPetLife);
             add(menu,"Abrir panel principal",()=>OpenPanel());
             add(menu,"Consultar pendientes",()=>{OpenCompactChat();compactInput.Text="qué pendientes tengo hoy";SendCompact(false);});
             var modes=new MenuItem{Header="Modo · "+settings.Mode};menu.Items.Add(modes);
