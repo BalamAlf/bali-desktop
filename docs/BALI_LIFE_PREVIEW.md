@@ -1,8 +1,39 @@
-# Bali Life — Virtual Pet Mode Preview
+# Bali Life Preview 2 — Living Room
+
+Rama local `experimental/bali-life-preview`. La habitación continúa desde la primera Preview, commit `8186a70`. El ejecutable nuevo está en `dist/bali-life-preview-2/BaliDesktop.exe`. El ejecutable de la primera Preview sigue en `dist/bali-life-preview/BaliDesktop.exe`.
+
+Se verificó el arranque de Preview 2 con el perfil habitual y la mascota flotante como única ventana visible. El perfil ya tenía Bali Life activado y conservó esa preferencia. La habitación se abre desde su menú. El registro está en `evidence/bali-life-preview-2/arranque-habitual.txt`.
+
+## La habitación
+
+Desde **Ajustes → Vida artificial → Bali Life**, activa el modo y elige **Consultar Bali Life**. También puedes abrir la habitación con clic derecho sobre la mascota. La cama inicia el descanso, la computadora y la ventana ofrecen actividades virtuales, la estación abre los alimentos y la alfombra abre el minijuego de memoria. Puedes acariciar a Bali al pulsar su figura. Los iconos inferiores conservan el acceso mediante teclado.
+
+La escena isométrica está dibujada con vectores originales en WPF. El rostro de la habitación usa el motor de expresiones y la apariencia de Bali flotante. La mascota recorre un corredor central entre destinos fijos. Los indicadores son secundarios y se mantienen debajo de la escena.
+
+El motor selecciona alimentación, recarga, descanso, juego, escritorio, ventana o exploración según necesidades lúdicas, personalidad, curiosidad y hora. La mañana empieza a las 06:00, la tarde a las 12:00 y la noche a las 19:00, según la hora local. La iluminación cambia de forma gradual. La opción de reducción de movimiento aplica los cambios de inmediato. La zona se guarda con la actividad y el progreso, y se deduce de la actividad en perfiles de la primera Preview que todavía carecen de zona. La animación gráfica solo se actualiza con la habitación visible.
+
+## Validación de Preview 2
+
+Pasaron 17 pruebas de reglas y 17 comprobaciones WPF en dos arranques con un perfil sintético. Se verificaron los objetos interactivos, las posiciones intermedias y la llegada a la estación, las cuatro apariencias, la transición a noche, el minijuego y la recuperación de zona y partida. El asistente respondió en Concentrado con necesidades lúdicas bajas. Las pruebas generaron cero solicitudes a DeepSeek.
+
+Las capturas son de la aplicación WPF. La prueba seleccionó las horas de mañana y noche para reproducir ambas condiciones en la misma ejecución.
+
+[Habitación de día](images/bali-life-preview/living-room-dia.png) · [Habitación de noche](images/bali-life-preview/living-room-noche.png)
+
+| Fase de Preview 2 | Duración | CPU del equipo | RAM residente |
+| --- | ---: | ---: | ---: |
+| Modo desactivado | 8,0 s | 2,21 % | 147,3 MiB |
+| Modo activado con la habitación cerrada | 8,1 s | 0,16 % | 161,1 MiB |
+| Habitación visible con desplazamiento | 1,7 s | 1,24 % | 195,4 MiB |
+| Transición de luz y presentación del minijuego | 3,2 s | 1,68 % | 232,7 MiB |
+
+Son tramos consecutivos de la prueba WPF. El primer tramo incluye trabajo de arranque, y los últimos incluyen la carga de la escena y el contexto de captura. Quedan pendientes el rendimiento sostenido y las pruebas con otros tamaños de pantalla.
+
+## Referencia de la primera Preview
 
 Rama local `experimental/bali-life-preview`. Base recuperable `v1.13.0-rc.1` en `c31298decf263482a85d0b126c0a98c3c1d2ae2b`. El ejecutable experimental está en `dist/bali-life-preview/BaliDesktop.exe` y la compilación habitual de 1.13 está disponible en `dist/BaliDesktop.exe`.
 
-La Preview quedó abierta en modo flotante, con el perfil habitual y el modo mascota desactivado. La comprobación de arranque está en `evidence/bali-life-preview/arranque-habitual.txt`.
+La primera Preview se validó en modo flotante, con el perfil habitual y el modo mascota desactivado. Su comprobación de arranque está en `evidence/bali-life-preview/arranque-habitual.txt`.
 
 ## Cómo probarlo
 

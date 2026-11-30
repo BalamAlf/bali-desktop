@@ -4,7 +4,8 @@ using System.Runtime.Serialization;
 
 namespace BaliDesktop
 {
-    public enum PetActivity { Tranquilo, Comer, Dormir, Despertar, Jugar, Explorar, Cariño }
+    public enum PetActivity { Tranquilo, Comer, Dormir, Despertar, Jugar, Explorar, Cariño, Recargar, Computadora, ObservarVentana }
+    public enum RoomZone { Unknown, Center, Bed, Desk, Station, Game, Window, Explore }
     [DataContract] public sealed class VirtualPetProgress
     {
         [DataMember] public bool Enabled, Paused;
@@ -13,6 +14,7 @@ namespace BaliDesktop
         [DataMember] public double FrozenSeconds, FrozenCuriosity;
         [DataMember] public int[] Sequence;
         [DataMember] public PetActivity Activity;
+        [DataMember] public RoomZone Zone;
         [DataMember] public DateTime Updated, ActivityUntil;
     }
 
@@ -44,7 +46,7 @@ namespace BaliDesktop
         internal void SetPetEnabled(bool enabled,DateTime utc)
         {
             if(PetProgress==null && !enabled)return;
-            if(PetProgress==null)settings.VirtualPet=new VirtualPetProgress{Energy=Meter(55+30*settings.Memory.Energy)};
+            if(PetProgress==null)settings.VirtualPet=new VirtualPetProgress{Energy=Meter(55+30*settings.Memory.Energy),Zone=RoomZone.Center};
             bool running=PetRunning;
             PetProgress.Enabled=enabled;
             FreezePetClock(running,utc);
@@ -91,19 +93,62 @@ namespace BaliDesktop
             if(p.Activity==PetActivity.Dormir)
             {
                 p.Rest=Meter(p.Rest+2.8*minutes);p.Energy=Meter(p.Energy+2.1*minutes);
-                if(utc>=p.ActivityUntil && p.Rest>=76)p.Activity=PetActivity.Despertar;
+                if(utc>=p.ActivityUntil && p.Rest>=76)MoveWithinRoom(PetActivity.Despertar,utc.AddSeconds(20));
                 return true;
             }
             p.Energy=Math.Max(22,p.Energy-.3*minutes);
             p.Rest=Math.Max(22,p.Rest-.45*minutes);
+            if(p.Activity==PetActivity.Recargar && utc<p.ActivityUntil)
+                p.Energy=Meter(p.Energy+4*minutes);
             if(utc<p.ActivityUntil)return true;
-            if(p.Rest<42 || p.Energy<41 || occupied && p.Rest<70)
-            {p.Activity=PetActivity.Dormir;p.ActivityUntil=utc.AddMinutes(2);}
-            else if(!occupied && (p.Fun<58 || PetCuriosity>57 && Profile.Traits.Explore>=.50))
-            {p.Activity=p.Fun<58?PetActivity.Jugar:PetActivity.Explorar;p.Fun=Meter(p.Fun+4);p.ActivityUntil=utc.AddMinutes(3);}
-            else
-            {p.Activity=PetActivity.Tranquilo;p.Energy=Meter(p.Energy+.6*minutes);}
+            var activity=ChooseRoomActivity(utc.ToLocalTime().Hour,occupied);
+            MoveWithinRoom(activity,utc.AddMinutes(activity==PetActivity.Tranquilo?1:2));
+            switch(activity)
+            {
+                case PetActivity.Comer:p.Food=Meter(p.Food+10);break;
+                case PetActivity.Jugar:p.Fun=Meter(p.Fun+4);break;
+                case PetActivity.Computadora:p.Fun=Meter(p.Fun+2);break;
+                case PetActivity.Tranquilo:p.Energy=Meter(p.Energy+.6*minutes);break;
+            }
             return true;
+        }
+        internal PetActivity ChooseRoomActivity(int hour,bool occupied)
+        {
+            var p=PetProgress;
+            var traits=Profile.Traits;
+            bool night=LivingRoomArt.AtHour(hour)==RoomLight.Night;
+            if(p.Rest<42 || occupied && p.Rest<70 || night && p.Rest<61)return PetActivity.Dormir;
+            if(p.Food<52)return PetActivity.Comer;
+            if(p.Energy<52)return PetActivity.Recargar;
+            if(occupied)return PetActivity.Tranquilo;
+            if(p.Fun<58)return PetActivity.Jugar;
+            double curiosity=PetCuriosity/100;
+            var choices=new[]{
+                Tuple.Create(PetActivity.Computadora,.30+curiosity*.29+traits.Active*.24+(night?.02:.09)),
+                Tuple.Create(PetActivity.ObservarVentana,.28+curiosity*.28+traits.Calm*.22+(hour<12?.14:night?.06:.10)),
+                Tuple.Create(PetActivity.Explorar,.31+curiosity*.30+traits.Explore*.26),
+                Tuple.Create(PetActivity.Tranquilo,.45+(1-p.Rest/100)*.37+(night?.06:0))
+            };
+            return choices.OrderByDescending(x=>x.Item2-(x.Item1==p.Activity?.15:0)).First().Item1;
+        }
+        static RoomZone ZoneFor(PetActivity activity)
+        {
+            switch(activity)
+            {
+                case PetActivity.Dormir:case PetActivity.Despertar:return RoomZone.Bed;
+                case PetActivity.Comer:case PetActivity.Recargar:return RoomZone.Station;
+                case PetActivity.Computadora:return RoomZone.Desk;
+                case PetActivity.ObservarVentana:return RoomZone.Window;
+                case PetActivity.Jugar:return RoomZone.Game;
+                case PetActivity.Explorar:return RoomZone.Explore;
+                default:return RoomZone.Center;
+            }
+        }
+        void MoveWithinRoom(PetActivity activity,DateTime until)
+        {
+            var p=PetProgress;
+            p.Activity=activity;p.ActivityUntil=until;
+            if(activity!=PetActivity.Cariño)p.Zone=ZoneFor(activity);
         }
         internal bool FeedPet(VirtualFood food,DateTime utc)
         {
@@ -121,6 +166,8 @@ namespace BaliDesktop
                 case PetActivity.Dormir: PetContact(action,1,utc,TimeSpan.FromMinutes(2));return true;
                 case PetActivity.Despertar: PetContact(action,1,utc,TimeSpan.FromSeconds(8));return true;
                 case PetActivity.Cariño: p.Fun=Meter(p.Fun+7);PetContact(action,2,utc,TimeSpan.FromSeconds(6));return true;
+                case PetActivity.Computadora: p.Fun=Meter(p.Fun+3);PetContact(action,2,utc,TimeSpan.FromMinutes(2));return true;
+                case PetActivity.ObservarVentana: PetContact(action,1,utc,TimeSpan.FromMinutes(1));return true;
                 default:return false;
             }
         }
@@ -128,7 +175,7 @@ namespace BaliDesktop
         {
             var p=PetProgress;
             p.Contacts=Math.Min(1000000,p.Contacts+1);p.Experience=Math.Min(1000000,p.Experience+xp);
-            p.Activity=activity;p.ActivityUntil=utc.Add(length);
+            MoveWithinRoom(activity,utc.Add(length));
         }
         internal bool StartPetGame(Random rng,DateTime utc)
         {
@@ -153,7 +200,7 @@ namespace BaliDesktop
         {
             if(PetProgress==null || PetProgress.Sequence==null)return;
             PetProgress.Sequence=null;PetProgress.GameIndex=0;
-            if(PetProgress.Activity==PetActivity.Jugar){PetProgress.Activity=PetActivity.Tranquilo;PetProgress.ActivityUntil=utc;}
+            if(PetProgress.Activity==PetActivity.Jugar)MoveWithinRoom(PetActivity.Tranquilo,utc);
         }
         internal void ValidatePet()
         {
@@ -164,6 +211,7 @@ namespace BaliDesktop
             p.FrozenSeconds=Double.IsNaN(p.FrozenSeconds)?0:Math.Max(0,Math.Min(180,p.FrozenSeconds));
             p.FrozenCuriosity=SafeMeter(p.FrozenCuriosity);
             if(!Enum.IsDefined(typeof(PetActivity),p.Activity))p.Activity=PetActivity.Tranquilo;
+            if(p.Zone==RoomZone.Unknown || !Enum.IsDefined(typeof(RoomZone),p.Zone))p.Zone=ZoneFor(p.Activity);
             if(p.Updated>DateTime.UtcNow)p.Updated=DateTime.UtcNow;
             if(p.Sequence!=null && (p.Sequence.Length<3 || p.Sequence.Length>8 || p.Sequence.Any(s=>s<0 || s>3) ||
                 p.GameIndex<0 || p.GameIndex>=p.Sequence.Length))CancelPetGame(DateTime.UtcNow);

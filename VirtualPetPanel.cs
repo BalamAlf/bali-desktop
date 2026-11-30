@@ -10,8 +10,8 @@ namespace BaliDesktop
 {
     sealed partial class BaliApp
     {
-        const int PetPanelWidth=352;
-        int petPanelHeight=370;
+        const int PetPanelWidth=650;
+        int petPanelHeight=536;
         readonly Random petGameRandom=new Random();
         Window petWindow;
         Border petSurface;
@@ -69,7 +69,7 @@ namespace BaliDesktop
             if(petWindow==null)CreatePetLife();
             if(!petWindow.IsVisible)
             {
-                StylePetLife();ShowFloatingSurface(petWindow,petSurface);ReplayPetSequence();
+                StylePetLife();ShowRoomState(clock.Elapsed.TotalSeconds);ShowFloatingSurface(petWindow,petSurface);ReplayPetSequence();
             }
             PlaceFloatingSurface(petWindow,PetPanelWidth,petPanelHeight,ref petPanelBounds,true);
             RefreshPetLife();petWindow.Activate();
@@ -78,6 +78,7 @@ namespace BaliDesktop
         {
             if(PetPanelVisible)petWindow.Hide();
             petPreviewAt=-1;
+            roomTravelAt=roomLightAt=-1;foodMenuOpen=false;
         }
         void BindPetInk(FrameworkElement element,DependencyProperty property)
         {element.SetBinding(property,new System.Windows.Data.Binding("Foreground"){Source=petWindow});}
@@ -107,22 +108,26 @@ namespace BaliDesktop
             var close=new StackPanel{Orientation=Orientation.Horizontal};DockPanel.SetDock(close,Dock.Right);top.Children.Add(close);
             PetIcon(close,"Cerrar Bali Life","M5,5 L15,15 M5,15 L15,5",HidePetLife);
             PetText(top,"Bali Life",18).FontWeight=FontWeights.SemiBold;
-            petSummary=PetText(body,"");
-            petActivity=PetText(body,"");petActivity.Margin=new Thickness(0,3,0,7);
+            body.Children.Add(CreateLivingRoom());
+            var roomStatus=new DockPanel{Margin=new Thickness(1,0,1,7)};body.Children.Add(roomStatus);
+            roomPeriod=PetText(roomStatus,"",12);roomPeriod.Width=55;roomPeriod.TextAlignment=TextAlignment.Right;DockPanel.SetDock(roomPeriod,Dock.Right);
+            petActivity=PetText(roomStatus,"",13);
+            var needs=new System.Windows.Controls.Primitives.UniformGrid{Columns=5,Margin=new Thickness(0,0,0,2)};
+            body.Children.Add(needs);
             var labels=new[]{"Alimentación","Energía","Diversión","Descanso","Curiosidad"};
             petBars=new ProgressBar[labels.Length];petValues=new TextBlock[labels.Length];
             for(int i=0;i<labels.Length;i++)
             {
-                var row=new DockPanel{Margin=new Thickness(0,0,0,3)};body.Children.Add(row);
-                var title=PetText(row,labels[i]);title.Width=105;DockPanel.SetDock(title,Dock.Left);
-                var value=PetText(row,"");value.Width=35;value.TextAlignment=TextAlignment.Right;DockPanel.SetDock(value,Dock.Right);petValues[i]=value;
-                var meter=new ProgressBar{Minimum=0,Maximum=100,Height=6,VerticalAlignment=VerticalAlignment.Center};
-                Automation.SetName(meter,labels[i]);row.Children.Add(meter);petBars[i]=meter;
+                var cell=new StackPanel{Margin=new Thickness(1,0,8,5)};needs.Children.Add(cell);
+                petValues[i]=PetText(cell,labels[i],11);
+                var meter=new ProgressBar{Minimum=0,Maximum=100,Height=3,Margin=new Thickness(0,3,0,0)};
+                Automation.SetName(meter,labels[i]);cell.Children.Add(meter);petBars[i]=meter;
             }
             petFoodRow=new WrapPanel{Margin=new Thickness(0,3,0,0)};body.Children.Add(petFoodRow);
             foreach(var food in BaliLifeEngine.Foods)PetIcon(petFoodRow,food.Name,food.Icon,()=>
             {if(life.FeedPet(food,DateTime.UtcNow)){petBiteAt=clock.Elapsed.TotalSeconds;ReactPet(Expression.Satisfacción);}});
             var actionLine=new WrapPanel();body.Children.Add(actionLine);
+            PetIcon(actionLine,"Elegir alimento","M4,6 H16 L13,15 H7 Z M3,6 H17",OpenRoomFood);
             petActionRow=new WrapPanel();actionLine.Children.Add(petActionRow);
             PetIcon(petActionRow,"Descansar","M14,3 A8,8 0 1 0 17,14 A7,7 0 0 1 14,3",()=>DoPetAction(PetActivity.Dormir,Expression.Sueño));
             PetIcon(petActionRow,"Despertar","M6,6 L3,3 M14,6 L17,3 M6,14 L3,17 M14,14 L17,17 M10,5 A5,5 0 1 1 9.9,5",()=>DoPetAction(PetActivity.Despertar,Expression.Saludo));
@@ -140,6 +145,7 @@ namespace BaliDesktop
             petFlash=PetText(body,"",20);petFlash.Height=26;
             petGameHint=PetText(body,"");
             petScore=PetText(body,"",12);petScore.Margin=new Thickness(0,5,0,0);
+            petSummary=PetText(body,"",11);
             var scroll=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             scroll.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)]=CompactScrollbar;
             petSurface=new Border{CornerRadius=new CornerRadius(18),BorderThickness=new Thickness(1),Child=scroll};
@@ -153,6 +159,7 @@ namespace BaliDesktop
             petSurface.Background=LightTheme?ColorOf("#F8FAFC"):FloatingFill;
             petSurface.BorderBrush=LightTheme?ColorOf("#7898AB"):FloatingEdge;
             petWindow.Foreground=LightTheme?ColorOf("#17384D"):FloatingInk;
+            roomFace.StyleVariant=settings.Appearance;
             foreach(var meter in petBars){meter.Foreground=LightTheme?ColorOf("#25758E"):FloatingInk;meter.Background=LightTheme?ColorOf("#DAE6EF"):ColorOf("#314758");}
         }
         void DoPetAction(PetActivity action,Expression expression)
@@ -215,12 +222,13 @@ namespace BaliDesktop
             var profile=life.Profile.Traits;
             string trait=profile.Curious>=profile.Social && profile.Curious>=profile.Calm?"curiosa":profile.Social>=profile.Calm?"sociable":"serena";
             petSummary.Text=(settings.Memory.Mood>=.68?"Buen ánimo":"En calma")+" · Personalidad "+trait+
-                "\nEdad digital "+life.Profile.AgeDays(DateTime.UtcNow)+" d · Nivel "+BaliLifeEngine.PetLevel(p)+" · "+p.Experience+" XP";
-            petActivity.Text=p.Paused?"Evolución en pausa":"Actividad · "+(p.Sequence!=null?"Memoria visual":p.Activity.ToString());
+                " · Edad digital "+life.Profile.AgeDays(DateTime.UtcNow)+" d · Nivel "+BaliLifeEngine.PetLevel(p)+" · "+p.Experience+" XP";
+            petActivity.Text=p.Paused?"Evolución en pausa":p.Sequence!=null?"Memoria visual":RoomActivity(p.Activity);
             var values=new[]{p.Food,p.Energy,p.Fun,p.Rest,life.PetCuriosity};
-            for(int i=0;i<values.Length;i++){petBars[i].Value=values[i];petValues[i].Text=values[i].ToString("0");}
+            for(int i=0;i<values.Length;i++){petBars[i].Value=values[i];petValues[i].Text=Automation.GetName(petBars[i])+"  "+values[i].ToString("0");}
             bool active=life.PetRunning, playing=p.Sequence!=null;
             petFoodRow.IsEnabled=petActionRow.IsEnabled=active && !playing;petStartGame.IsEnabled=active && !playing;
+            petFoodRow.Visibility=foodMenuOpen && active && !playing?Visibility.Visible:Visibility.Collapsed;
             petGameRow.Visibility=playing?Visibility.Visible:Visibility.Collapsed;
             foreach(var symbol in petSymbols)symbol.IsEnabled=active && petPreviewAt<0;
             petReplayGame.IsEnabled=active;
@@ -228,9 +236,11 @@ namespace BaliDesktop
             if(petPreviewAt<0)petFlash.Text="";
             petGameHint.Text=petGameNote??(!playing?"Memoriza una secuencia de símbolos para jugar.":p.Paused?"La partida sigue guardada.":
                 petPreviewAt>=0?"Observa la secuencia.":"Repite desde el símbolo "+(p.GameIndex+1)+" de "+p.Sequence.Length+".");
+            petGameHint.Visibility=playing || petGameNote!=null?Visibility.Visible:Visibility.Collapsed;
             petScore.Text=p.Contacts+(p.Contacts==1?" interacción":" interacciones")+" · "+
                 p.GamesWon+(p.GamesWon==1?" partida completa":" partidas completas")+" · Mejor secuencia "+p.BestSequence;
-            int height=playing?438:370;
+            petScore.Visibility=playing || petGameNote!=null?Visibility.Visible:Visibility.Collapsed;
+            int height=playing?622:foodMenuOpen && active || petGameNote!=null?580:536;
             if(petPanelHeight!=height)
             {
                 petPanelHeight=height;petWindow.Height=height;

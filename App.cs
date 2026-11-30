@@ -170,7 +170,7 @@ namespace BaliDesktop
             timer.Tick += Tick;
             timer.Interval = TimeSpan.FromMilliseconds(33);
             timer.Start();
-            store.Log("Bali Desktop 1.13 · Bali Life Preview · inicio local");
+            store.Log("Bali Desktop 1.13 · Bali Life Preview 2 · inicio local");
             if (openLipLab) OpenPanel(LipTab);
             else if (openIntelligence) OpenPanel(IntelligenceTab);
             else if (openAgents) OpenPanel(AgentsTab);
@@ -280,9 +280,12 @@ namespace BaliDesktop
                 if(life.PetRunning)
                 {
                     var activity=life.PetProgress.Activity;
-                    if(life.TickPet(utc,InitiativeOccupied || settings.Mode==Mode.Concentrado))
+                    bool occupied=ProactiveBusy || visualWork!=null || computerWork!=null ||
+                        compactWindow!=null && compactWindow.IsVisible && compactWindow.WindowState!=WindowState.Minimized ||
+                        panel!=null && panel.IsActive || settings.Mode==Mode.Concentrado;
+                    if(life.TickPet(utc,occupied))
                     {
-                        if(activity!=life.PetProgress.Activity && pet.IsVisible && !InitiativeOccupied && settings.Mode==Mode.Libre)
+                        if(activity!=life.PetProgress.Activity && pet.IsVisible && !occupied && settings.Mode==Mode.Libre)
                             life.Cue(life.PetProgress.Activity==PetActivity.Dormir?Expression.Descanso:
                                 life.PetProgress.Activity==PetActivity.Despertar?Expression.Saludo:Expression.Curiosidad,1.5,1);
                         RefreshPetLife();
@@ -341,6 +344,7 @@ namespace BaliDesktop
                 if (diagnostics != null) diagnostics.Update();
             }
             if (testFolder != null) ValidateTick(now);
+            if(PetPanelVisible)TickLivingRoom(now);
             if(petPreviewAt>=0)TickPetPresentation(now);
             AdvanceAgents(now,dt);
         }
