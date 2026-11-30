@@ -156,11 +156,11 @@ namespace BaliDesktop
         void StylePetLife()
         {
             if(petSurface==null)return;
-            petSurface.Background=LightTheme?ColorOf("#F8FAFC"):FloatingFill;
-            petSurface.BorderBrush=LightTheme?ColorOf("#7898AB"):FloatingEdge;
-            petWindow.Foreground=LightTheme?ColorOf("#17384D"):FloatingInk;
+            petSurface.Background=LightTheme?ColorOf("#F1E8D6"):ColorOf("#222D27");
+            petSurface.BorderBrush=LightTheme?ColorOf("#947557"):ColorOf("#9C8061");
+            petWindow.Foreground=LightTheme?ColorOf("#3E4A41"):ColorOf("#E7D5AE");
             roomRobot.StyleVariant=settings.Appearance;
-            foreach(var meter in petBars){meter.Foreground=LightTheme?ColorOf("#25758E"):FloatingInk;meter.Background=LightTheme?ColorOf("#DAE6EF"):ColorOf("#314758");}
+            foreach(var meter in petBars){meter.Foreground=LightTheme?ColorOf("#526959"):ColorOf("#C1AA7B");meter.Background=LightTheme?ColorOf("#D8CCB6"):ColorOf("#42483B");}
         }
         void DoPetAction(PetActivity action,Expression expression)
         {if(life.PetAction(action,DateTime.UtcNow))ReactPet(expression);}

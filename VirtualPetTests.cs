@@ -195,7 +195,8 @@ namespace BaliDesktop
                         PetSample(now);petTestStage=32;break;
                     case 32:
                         if(roomTravelAt>=0 || roomRobot.Stance!=RoomStance.Sleep || now-roomPoseAt<.5)return;
-                        SmartResult(roomPosition==RoomAnchor(RoomZone.Bed) && roomRobot.Head.Opacity<1,"Bali adopta una postura horizontal al llegar a la cama");
+                        SmartResult(roomPosition==RoomAnchor(RoomZone.Bed) && roomRobot.Recline>.95 && roomRobot.Head.Opacity==1,
+                            "Bali adopta una postura horizontal con la pantalla opaca al llegar a la cama");
                         PetSample(now);petTestStage=33;break;
                     case 33:
                         if(now-petTestAt<2.5)return;

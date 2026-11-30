@@ -1,5 +1,15 @@
 # Bali Life Preview 3 — Embodied Life & Visual Quality
 
+## Variante retrofuturista
+
+La habitación usa madera oscura, paredes en tonos oliva, tubería de cobre, librero, alfombra geométrica y una computadora de tubo con brillo verdoso. El robot tiene proporciones más compactas, esmalte verde azulado, una visera integrada y juntas en tonos de latón. Las expresiones y apariencias vienen del mismo rostro de Bali. La habitación conserva sus objetos interactivos, rutas, partida y ciclo horario.
+
+Ejecutable para Windows x64 en `dist/bali-life-retrofuturista/BaliDesktop.exe`.
+
+Se comprobó el arranque flotante con el perfil habitual. Pasaron 18 comprobaciones de reglas y 19 de WPF sobre perfiles sintéticos, incluida la recuperación de una partida. La escena de pie registró 1,19 % de CPU del equipo y 201 MiB residentes durante cinco segundos. El tramo de transición nocturna y minijuego alcanzó 312,4 MiB residentes y requiere una medición más larga para caracterizar su consumo.
+
+[Habitación de día](images/bali-life-preview/retrofuturista-dia.png) · [Habitación nocturna](images/bali-life-preview/retrofuturista-noche.png)
+
 Rama local `experimental/bali-life-preview`. Base de la habitación en `7f98d88`. Ejecutable Windows x64 en `dist/bali-life-preview-3/BaliDesktop.exe`. La compilación de Preview 2 sigue disponible en `dist/bali-life-preview-2/BaliDesktop.exe`.
 
 La versión quedó abierta con el perfil habitual y la mascota flotante como única ventana visible. Se conservó la preferencia activa de Bali Life. La habitación se abre desde el menú contextual de la mascota. El registro quedó en `evidence/bali-life-preview-3/arranque-habitual.txt`.
