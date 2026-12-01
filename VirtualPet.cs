@@ -150,7 +150,7 @@ namespace BaliDesktop
                 .OrderByDescending(x=>x.Item2+Math.Min(12,Interest(x.Item1))*.006-
                     (p.Zone==ActivityZone(x.Item1) && x.Item1!=PetActivity.Tranquilo?.12:0)).First().Item1;
         }
-        RoomZone ActivityZone(PetActivity activity)
+        internal RoomZone ActivityZone(PetActivity activity)
         {
             if(activity==PetActivity.CuidarPlanta && World.Design.At(RoomSlot.Plantas)==1)return RoomZone.Shelf;
             return ZoneFor(activity);
@@ -195,6 +195,7 @@ namespace BaliDesktop
             var p=PetProgress;
             switch(action)
             {
+                case PetActivity.Recargar: PetContact(action,0,utc,TimeSpan.FromSeconds(90));return true;
                 case PetActivity.Dormir: PetContact(action,1,utc,TimeSpan.FromMinutes(2));return true;
                 case PetActivity.Despertar: PetContact(action,1,utc,TimeSpan.FromSeconds(8));return true;
                 case PetActivity.Cariño: p.Fun=Meter(p.Fun+7);PetContact(action,2,utc,TimeSpan.FromSeconds(6));return true;
@@ -206,6 +207,15 @@ namespace BaliDesktop
                     PetContact(action,2,utc,TimeSpan.FromSeconds(40));return true;
                 default:return false;
             }
+        }
+        internal bool StopRoomActivity(DateTime utc)
+        {
+            if(!PetRunning || PetProgress.Sequence!=null)return false;
+            var progress=PetProgress;
+            World.Autonomous=false;
+            progress.Activity=PetActivity.Tranquilo;
+            progress.ActivityUntil=utc.AddSeconds(20);
+            return true;
         }
         void PetContact(PetActivity activity,int xp,DateTime utc,TimeSpan length)
         {

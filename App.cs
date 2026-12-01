@@ -83,7 +83,7 @@ namespace BaliDesktop
                 if (args.Length > 1 && args[0] == "--workflow-real") return Tests.WorkflowEvidence(args[1]);
                 if (args.Length > 1 && args[0] == "--computer-fixture") return Tests.ComputerFixture(args[1]);
                 if (args.Length > 1 && args[0] == "--pdf-text") return PersonalDocuments.PdfWorker(args[1]);
-                bool petCheck=args.Length>1 && (args[0]=="--bali-life-check" || args[0]=="--bali-life-restore" || args[0]=="--bali-life-layout" || args[0]=="--room-study-check");
+                bool petCheck=args.Length>1 && (args[0]=="--bali-life-check" || args[0]=="--bali-life-restore" || args[0]=="--bali-life-layout" || args[0]=="--room-study-check" || args[0]=="--room-mouse-check");
                 bool liveCheck=args.Length==2 && args[0]=="--deepseek-live-once";
                 bool validate = liveCheck || petCheck || args.Length > 1 && (args[0] == "--validate" || args[0] == "--restart-test" || args[0]=="--agent-check" || args[0]=="--voice-ui-check" || args[0]=="--lips-check" || args[0]=="--floating-check" || args[0]=="--personal-check" || args[0]=="--workflow-check" || args[0]=="--experience-check" || args[0]=="--rc1-check" || args[0]=="--smart-check" || args[0]=="--compact-send-check" || args[0]=="--memory-check" || args[0]=="--personal-agent-check" || args[0]=="--initiative-check" || args[0]=="--objective-seed" || args[0]=="--objective-restore");
                 bool owner;
@@ -139,6 +139,8 @@ namespace BaliDesktop
             life = new BaliLifeEngine(settings,Environment.TickCount);
             life.RestorePet(DateTime.UtcNow);
             settings.Experience=settings.Experience??new ExperienceOptions();
+            if(!e.Args.Any(x=>x=="--diorama" || x=="--puerto" || x=="--taller") && (petValidation==null || petValidation=="--room-mouse-check"))
+                roomStudy=settings.Experience.RoomScene==2?RoomStudy.Puerto:settings.Experience.RoomScene==1?RoomStudy.Taller:RoomStudy.Diorama;
             life.Begin(DateTime.UtcNow,life.Profile.OriginalUnknown);
             voice = new Voice();
             windowsStt=new WindowsRecognizer(voice);
@@ -169,7 +171,7 @@ namespace BaliDesktop
             if (settings.X == int.MinValue) Home();
             else Place(new Drawing.Point(settings.X,settings.Y));
             InitializeFloatingInteraction();
-            if(testFolder==null && roomStudy!=RoomStudy.Taller)Dispatcher.BeginInvoke(new Action(OpenWorldDestination));
+            if(testFolder==null && (e.Args.Contains("--diorama") || e.Args.Contains("--puerto")))Dispatcher.BeginInvoke(new Action(OpenWorldDestination));
             RenderTray();
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += DisplayChanged;
             Microsoft.Win32.SystemEvents.PowerModeChanged += WorkflowPowerChanged;
@@ -286,7 +288,7 @@ namespace BaliDesktop
                 if(life.PetRunning)
                 {
                     var activity=life.PetProgress.Activity;
-                    bool occupied=ProactiveBusy || visualWork!=null || computerWork!=null ||
+                    bool occupied=roomArrival!=null || ProactiveBusy || visualWork!=null || computerWork!=null ||
                         compactWindow!=null && compactWindow.IsVisible && compactWindow.WindowState!=WindowState.Minimized ||
                         panel!=null && panel.IsActive || settings.Mode==Mode.Concentrado;
                     if(life.TickPet(utc,occupied))

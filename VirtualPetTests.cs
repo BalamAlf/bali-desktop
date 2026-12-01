@@ -117,6 +117,7 @@ namespace BaliDesktop
                     p.WorkingSet64/1048576d,p.PrivateMemorySize64/1048576d));
         }
         int measuredRoomUpdates;
+        double foodBeforeRoomTest;
         void PetSample(double now){measuredRoomUpdates=0;petTestAt=now;petTestCpu=CurrentCpuTime();}
         static void PetClickTest(Button button){button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
         Button PetTestButton(Panel row,string label)
@@ -125,6 +126,22 @@ namespace BaliDesktop
         {
             try
             {
+                if(petValidation=="--room-mouse-check"){
+                    if(now>=2 && petTestStage==0){
+                        petTestStage=1;TogglePetLife(true);OpenPetLife();
+                        life.PetProgress.Experience=70;life.PetProgress.Energy=45;life.PetProgress.Food=50;
+                        petWindow.AddHandler(UIElement.PreviewMouseDownEvent,new System.Windows.Input.MouseButtonEventHandler((s,e)=>
+                            WriteResult("MOUSE "+e.GetPosition(roomCanvas)+" "+e.OriginalSource.GetType().Name)),true);
+                        WriteResult("READY "+roomStudy);
+                    }
+                    if(petTestStage!=0 && now>=petTestAt){
+                        petTestAt=now+.25;
+                        var p=life.PetProgress;
+                        WriteResult(p.Activity+" "+roomStance+" "+p.Contacts+" "+p.Experience+" "+p.Food+" "+p.Energy+" "+worldPage+" "+careOpen+" "+foodMenuOpen+" "+(p.Sequence==null?"-":String.Join(",",p.Sequence))+" "+p.GamesWon);
+                    }
+                    if(now>140 || System.IO.File.Exists(System.IO.Path.Combine(testFolder,"done")))Shutdown(0);
+                    return;
+                }
                 if(petValidation=="--room-study-check"){
                     if(now<2)return;
                     if(petTestStage==0){
@@ -135,7 +152,7 @@ namespace BaliDesktop
                     if(petTestStage==1){
                         PetMeasure("Escena en reposo",now);Capture(petWindow,"estudio.png");
                         SmartResult(petScroll.ScrollableHeight<1,"La habitación cabe sin barra lateral");
-                        var bed=sceneSpots[0];var shape=(System.Windows.Media.Geometry)bed.Tag;
+                        var bed=sceneSpots[RoomObject.Bed];var shape=(System.Windows.Media.Geometry)bed.Tag;
                         SmartResult(bed.InputHitTest(new Point(.1,.1))==null && bed.InputHitTest(shape.Bounds.Location+(new Vector(shape.Bounds.Width*.5,shape.Bounds.Height*.55)))!=null,"La silueta de la cama acepta el interior y excluye su esquina");
                         bed.Focus();SmartResult(bed.IsKeyboardFocused,"La cama recibe foco de teclado");PetClickTest(bed);
                         PetSample(now);petTestStage++;return;
@@ -188,19 +205,19 @@ namespace BaliDesktop
                         if(now-petTestAt<5)return;
                         PetMeasure("Habitación abierta, de pie",now);
                         Capture(petWindow,"bali-cuerpo-de-pie.png");
-                        var food=life.PetProgress.Food;
+                        foodBeforeRoomTest=life.PetProgress.Food;
                         PetClickTest(PetTestButton(roomCanvas,"Estación de alimentación y recarga"));
                         SmartResult(petFoodRow.IsVisible && petFoodRow.Children.Count==5,"El objeto de alimentación revela sus cinco opciones");
                         PetClickTest(PetTestButton(petFoodRow,"Manzana"));
-                        SmartResult(life.PetProgress.Food>food && life.PetProgress.Activity==PetActivity.Comer && life.PetProgress.Zone==RoomZone.Station,
-                            "Alimentar cambia el estado virtual y el destino");
+                        SmartResult(life.PetProgress.Food==foodBeforeRoomTest && roomArrival!=null,"El alimento se aplica al llegar");
                         PetSample(now);petTestStage=3;break;
                     case 3:
                         if(face.SpeechMouth.HasValue && face.SpeechMouth.Value.Opening>.10)testAnimationFrames++;
                         if(roomTravelAt>=0 && roomPosition!=roomFrom && roomPosition!=roomTo)witnessedTravel=true;
                         if(!capturedWalking && roomRobot.Stance==RoomStance.Walk && Math.Abs(roomRobot.Gait)>.55)
                         {Capture(petWindow,"bali-caminando.png");capturedWalking=true;}
-                        if(now-petTestAt<1.65)return;
+                        if(roomArrival!=null || now-petBiteAt<1.65)return;
+                        SmartResult(life.PetProgress.Food>foodBeforeRoomTest && life.PetProgress.Activity==PetActivity.Comer,"Alimentar al llegar cambia el estado virtual");
                         PetMeasure("Habitación visible con movimiento",now);
                         WriteResult(String.Format("Actualizaciones de habitación durante movimiento: {0:0.0}/s",measuredRoomUpdates/(now-petTestAt)));
                         SmartResult(testAnimationFrames>5,"El rostro de Bali anima una mordida mientras la voz está inactiva");
@@ -212,7 +229,7 @@ namespace BaliDesktop
                         SmartResult(all && PetPanelVisible,"La representación de la habitación sigue las cuatro apariencias de Bali");
                         ChangeAppearance(FaceStyle.Minimalista);
                         PetClickTest(PetTestButton(roomCanvas,"Computadora virtual"));
-                        SmartResult(life.PetProgress.Activity==PetActivity.Computadora && life.PetProgress.Zone==RoomZone.Desk &&
+                        SmartResult(roomArrival!=null && requestedRoomZone==RoomZone.Desk &&
                             chatService==null,"La computadora de la habitación activa una actividad local");
                         petTestStage=31;break;
                     case 31:
@@ -220,9 +237,9 @@ namespace BaliDesktop
                         SmartResult(roomPosition==RoomAnchor(RoomZone.Desk),"Bali llega al escritorio y se sienta");
                         Capture(petWindow,"bali-escritorio.png");
                         PetClickTest(PetTestButton(roomCanvas,"Ventana · observar"));
-                        SmartResult(life.PetProgress.Zone==RoomZone.Window,"La ventana inicia la observación virtual");
+                        SmartResult(roomArrival!=null && requestedRoomZone==RoomZone.Window,"La ventana inicia la observación virtual");
                         PetClickTest(PetTestButton(roomCanvas,"Cama · descansar"));
-                        SmartResult(life.PetProgress.Activity==PetActivity.Dormir && life.PetProgress.Zone==RoomZone.Bed,"La cama inicia el descanso");
+                        SmartResult(roomArrival!=null && requestedRoomZone==RoomZone.Bed,"La cama inicia el descanso");
                         PetSample(now);petTestStage=32;break;
                     case 32:
                         if(roomTravelAt>=0 || roomRobot.Stance!=RoomStance.Sleep || now-roomPoseAt<.5)return;
@@ -240,7 +257,7 @@ namespace BaliDesktop
                         PetClickTest(PetTestButton(roomCanvas,"Zona de juegos · memoria visual"));
                         PetSample(now);petTestStage=4;break;
                     case 4:
-                        if(petPreviewAt>=0 || roomLightAt>=0)return;
+                        if(roomArrival!=null || petPreviewAt>=0 || roomLightAt>=0)return;
                         PetMeasure("Habitación y minijuego durante transición lumínica",now);
                         SmartResult(roomLight==RoomLight.Night && roomPeriod.Text=="Noche","El escenario completa la transición gradual a la noche");
                         Capture(petWindow,"bali-habitacion-nocturna.png");
@@ -252,7 +269,7 @@ namespace BaliDesktop
                         TogglePetLife(true);OpenPetLife();
                         BeginWorldValidation(now);break;
                     case 5:
-                        if(petPreviewAt>=0)return;
+                        if(roomArrival!=null || petPreviewAt>=0)return;
                         PetClickTest(petSymbols[life.PetProgress.Sequence[0]]);
                         life.SetPetPaused(true,DateTime.UtcNow);
                         life.PetProgress.Food=life.PetProgress.Energy=19;

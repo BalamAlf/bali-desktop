@@ -21,7 +21,7 @@ namespace BaliDesktop
         TextBlock[] petValues;
         Button[] petSymbols;
         Panel petFoodRow,petActionRow,petGameRow;
-        Button petStartGame,petReplayGame;
+        Button petStartGame,petReplayGame,roomCancel,roomRecharge;
         double petPreviewAt=-1;
         double petBiteAt=-10;
         int petPreviewFrame=-2;
@@ -69,7 +69,7 @@ namespace BaliDesktop
             if(petWindow==null)CreatePetLife();
             if(!petWindow.IsVisible)
             {
-                StylePetLife();ShowRoomState(clock.Elapsed.TotalSeconds);ShowFloatingSurface(petWindow,petSurface);ReplayPetSequence();
+                StylePetLife();if(roomArt.Study!=roomStudy)SetRoomStudy(roomStudy);ShowRoomState(clock.Elapsed.TotalSeconds);ShowFloatingSurface(petWindow,petSurface);ReplayPetSequence();
             }
             PlaceFloatingSurface(petWindow,PetPanelWidth,petPanelHeight,ref petPanelBounds,true);
             RefreshPetLife();petWindow.Activate();
@@ -77,7 +77,7 @@ namespace BaliDesktop
         void HidePetLife()
         {
             if(PetPanelVisible)petWindow.Hide();
-            ResetWorldPresentation();
+            roomArrival=null;roomNotice=null;ResetWorldPresentation();
             petPreviewAt=-1;
             roomTravelAt=roomLightAt=-1;foodMenuOpen=false;
         }
@@ -119,6 +119,10 @@ namespace BaliDesktop
             artPicker.ToolTip="Comparar estilos de habitación";artPicker.Click+=(s,e)=>RoomArtMenu(artPicker);
 
             var roomStatus=new DockPanel{Margin=new Thickness(1,0,1,7)};body.Children.Add(roomStatus);
+            var commands=new StackPanel{Orientation=Orientation.Horizontal};
+            DockPanel.SetDock(commands,Dock.Right);roomStatus.Children.Add(commands);
+            roomCancel=PetIcon(commands,"Cancelar actividad","M5,5 L15,15 M5,15 L15,5",CancelRoomActivity);
+            roomCancel.MinHeight=25;roomCancel.MinWidth=30;roomCancel.Visibility=Visibility.Collapsed;
             roomPeriod=PetText(roomStatus,"",12);roomPeriod.Width=55;roomPeriod.TextAlignment=TextAlignment.Right;DockPanel.SetDock(roomPeriod,Dock.Right);
             petActivity=PetText(roomStatus,"",13);
             BuildWorldControls(body);
@@ -140,7 +144,10 @@ namespace BaliDesktop
             }
             petFoodRow=new WrapPanel{Margin=new Thickness(0,3,0,0)};body.Children.Add(petFoodRow);
             foreach(var food in BaliLifeEngine.Foods)PetIcon(petFoodRow,food.Name,food.Icon,()=>
-            {if(life.FeedPet(food,DateTime.UtcNow)){petBiteAt=clock.Elapsed.TotalSeconds;ReactPet(Expression.Satisfacción);}});
+            ApproachRoom(RoomZone.Station,"Alimentación",()=>{
+                if(life.FeedPet(food,DateTime.UtcNow)){petBiteAt=clock.Elapsed.TotalSeconds;ReactPet(Expression.Satisfacción);}
+            }));
+            roomRecharge=PetControl(body,"Recargar energía",()=>DoPetAction(PetActivity.Recargar,Expression.Satisfacción));
             var actionLine=new WrapPanel();body.Children.Add(actionLine);
             PetIcon(actionLine,"Elegir alimento","M4,6 H16 L13,15 H7 Z M3,6 H17",OpenRoomFood);
             petActionRow=new WrapPanel();actionLine.Children.Add(petActionRow);
@@ -167,7 +174,7 @@ namespace BaliDesktop
             petWindow.Content=petSurface;
             petWindow.SizeChanged+=(s,e)=>FitRoomView();
             petWindow.Closing+=(s,e)=>{if(!closing){e.Cancel=true;HidePetLife();}};
-            petWindow.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){if(worldDraft!=null)LeaveWorldEditor(false);else if(worldPage!=WorldPage.Habitacion || careOpen || foodMenuOpen){careOpen=foodMenuOpen=false;OpenWorldPage(WorldPage.Habitacion);}else HidePetLife();e.Handled=true;}};
+            petWindow.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){if(roomArrival!=null || life.PetProgress.Sequence!=null)CancelRoomActivity();else if(worldDraft!=null)LeaveWorldEditor(false);else if(worldPage!=WorldPage.Habitacion || careOpen || foodMenuOpen){careOpen=foodMenuOpen=false;OpenWorldPage(WorldPage.Habitacion);}else HidePetLife();e.Handled=true;}};
         }
         void StylePetLife()
         {
@@ -179,7 +186,15 @@ namespace BaliDesktop
             foreach(var meter in petBars){meter.Foreground=LightTheme?ColorOf("#526959"):ColorOf("#C1AA7B");meter.Background=LightTheme?ColorOf("#D8CCB6"):ColorOf("#42483B");}
         }
         void DoPetAction(PetActivity action,Expression expression)
-        {if(life.PetAction(action,DateTime.UtcNow))ReactPet(expression);}
+        {
+            var zone=action==PetActivity.Cariño?roomDestination:life.ActivityZone(action);
+            ApproachRoom(zone,RoomActivity(action),()=>{
+                if(life.PetAction(action,DateTime.UtcNow)){
+                    if(action==PetActivity.Cariño)life.Cue(expression,2.4,4);
+                    ReactPet(expression);
+                }else RoomFeedback("Esta actividad no está disponible.");
+            });
+        }
         void ReactPet(Expression expression)
         {
             if(!ProactiveBusy && (settings.Mode==Mode.Libre || settings.Mode==Mode.Interactivo))life.Cue(expression,2.4,4);
@@ -196,8 +211,14 @@ namespace BaliDesktop
         }
         void BeginPetGame()
         {
-            if(!life.StartPetGame(petGameRandom,DateTime.UtcNow))return;
-            ReplayPetSequence();ReactPet(Expression.Entusiasmo);
+            if(worldDraftDirty){RoomFeedback("Guarda o cancela la edición.");return;}
+            if(worldPage!=WorldPage.Habitacion)OpenWorldPage(WorldPage.Habitacion);
+            if(life.PetProgress.Sequence!=null){RefreshPetLife();return;}
+            foodMenuOpen=false;
+            ApproachRoom(RoomZone.Game,"Memoria visual",()=>{
+                if(!life.StartPetGame(petGameRandom,DateTime.UtcNow))return;
+                ReplayPetSequence();ReactPet(Expression.Entusiasmo);
+            });
         }
         void ReplayPetSequence()
         {
@@ -241,12 +262,14 @@ namespace BaliDesktop
             string trait=profile.Curious>=profile.Social && profile.Curious>=profile.Calm?"curiosa":profile.Social>=profile.Calm?"sociable":"serena";
             petSummary.Text=(settings.Memory.Mood>=.68?"Buen ánimo":"En calma")+" · Personalidad "+trait+
                 " · Edad digital "+life.Profile.AgeDays(DateTime.UtcNow)+" d · Nivel "+BaliLifeEngine.PetLevel(p)+" · "+p.Experience+" XP";
-            petActivity.Text=p.Paused?"Evolución en pausa":p.Sequence!=null?"Memoria visual":RoomActivity(p.Activity);
+            roomCancel.Visibility=roomArrival!=null || p.Sequence!=null || p.Activity!=PetActivity.Tranquilo?Visibility.Visible:Visibility.Collapsed;
+            petActivity.Text=roomNotice??(p.Paused?"Evolución en pausa":p.Sequence!=null?"Memoria visual":RoomActivity(p.Activity));
             var values=new[]{p.Food,p.Energy,p.Fun,p.Rest,life.PetCuriosity};
             for(int i=0;i<values.Length;i++){petBars[i].Value=values[i];petValues[i].Text=Automation.GetName(petBars[i])+"  "+values[i].ToString("0");}
             bool active=life.PetRunning, playing=p.Sequence!=null;
             petFoodRow.IsEnabled=petActionRow.IsEnabled=active && !playing;petStartGame.IsEnabled=active && !playing;
             petFoodRow.Visibility=foodMenuOpen && active && !playing?Visibility.Visible:Visibility.Collapsed;
+            roomRecharge.Visibility=petFoodRow.Visibility;
             petGameRow.Visibility=playing?Visibility.Visible:Visibility.Collapsed;
             foreach(var symbol in petSymbols)symbol.IsEnabled=active && petPreviewAt<0;
             petReplayGame.IsEnabled=active;

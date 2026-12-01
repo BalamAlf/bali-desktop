@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Runtime.Serialization;
 using System.Windows;
@@ -9,6 +9,7 @@ namespace BaliDesktop
     [DataContract] public sealed class ExperienceOptions
     {
         [DataMember] public int Theme, EyeColor, CompactResponse;
+        [DataMember] public int RoomScene;
         [DataMember] public double Glow=.65, Speed=1;
         [DataMember] public bool KeepChat, ChatTop, CompactPet, ReduceMotion, Still;
         [DataMember] public int FloatingActions, ActionPlacement;

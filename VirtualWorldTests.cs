@@ -62,7 +62,7 @@ namespace BaliDesktop
         long continuityRam;
         bool worldSawMovement,worldCaughtAutonomy;
         PetActivity worldObservedActivity;
-        int worldXpBefore;
+        int worldXpBefore,worldStockBefore;
 
         void BeginWorldValidation(double now)
         {
@@ -127,9 +127,13 @@ namespace BaliDesktop
                     PetClickTest(worldTabs[(int)WorldPage.Inventario]);
                     ClickWorldChoice("Alimentos");
                     var apple=BaliLifeEngine.WorldCatalog.Single(x=>x.Id=="apple");
-                    int stock=life.StockFor(apple);
-                    ClickWorldChoice(apple.Symbol+"  "+apple.Name+" · "+stock);
-                    SmartResult(life.StockFor(apple)==stock-1 && p.Activity==PetActivity.Comer,
+                    worldStockBefore=life.StockFor(apple);
+                    ClickWorldChoice(apple.Symbol+"  "+apple.Name+" · "+worldStockBefore);
+                    petTestStage=63;break;
+                case 63:
+                    if(roomArrival!=null)return;
+                    var food=BaliLifeEngine.WorldCatalog.Single(x=>x.Id=="apple");
+                    SmartResult(life.StockFor(food)==worldStockBefore-1 && p.Activity==PetActivity.Comer,
                         "El inventario WPF utiliza alimentos y refleja la cantidad restante");
                     ClickWorldChoice("Accesorios");
                     Capture(petWindow,"preview4-inventario.png");

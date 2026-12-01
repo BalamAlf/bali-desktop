@@ -27,6 +27,7 @@ namespace BaliDesktop
         FrameworkElement worldQuickControls;
 
         bool careOpen;
+        RoomStudy? studyBeforeDecoration;
         void BuildWorldControls(Panel body)
         {
             var nav=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,1,0,2)};body.Children.Add(nav);
@@ -35,7 +36,7 @@ namespace BaliDesktop
             for(int i=0;i<WorldPages.Length;i++)
             {
                 var page=(WorldPage)i;
-                worldTabs[i]=PetIcon(nav,WorldPages[i],icons[i],()=>{if(page==WorldPage.Habitacion)careOpen=worldPage!=page || !careOpen;OpenWorldPage(page);});
+                worldTabs[i]=PetIcon(nav,WorldPages[i],icons[i],()=>{if(page==WorldPage.Habitacion)careOpen=worldPage!=page || !careOpen;OpenWorldPage(page!=WorldPage.Habitacion && page==worldPage && !worldDraftDirty?WorldPage.Habitacion:page);});
                 if(i>=4)worldTabs[i].Visibility=Visibility.Collapsed;
             }
             PetIcon(nav,"Juegos","M4,7 H16 L18,14 L16,16 L12,13 H8 L4,16 L2,14Z M5,10 H9 M7,8 V12 M13,10 H14 M15,12 H16",()=>{if(worldDraftDirty)return;OpenWorldPage(WorldPage.Habitacion);if(life.PetProgress.Sequence==null)BeginPetGame();});
@@ -63,7 +64,11 @@ namespace BaliDesktop
                 SetRoomLighting(LivingRoomArt.AtHour(DateTime.Now.Hour),clock.Elapsed.TotalSeconds,true);
             }
             worldPage=page;SetWorldTab();
-            if(page==WorldPage.Decoracion && roomStudy!=RoomStudy.Taller)SetRoomStudy(RoomStudy.Taller);
+            if(page==WorldPage.Decoracion && roomStudy!=RoomStudy.Taller){
+                studyBeforeDecoration=roomStudy;SetRoomStudy(RoomStudy.Taller);
+            }else if(page!=WorldPage.Decoracion && studyBeforeDecoration.HasValue){
+                var previous=studyBeforeDecoration.Value;studyBeforeDecoration=null;SetRoomStudy(previous);
+            }
             if(page==WorldPage.Personalizacion || page==WorldPage.Decoracion)
             {
                 if(worldDraft==null)worldDraft=life.World.Design.Copy();
@@ -215,10 +220,14 @@ namespace BaliDesktop
         {
             if(item.Food!=null || item.Activity!=0)
             {
-                if(!life.UseWorldItem(item,DateTime.UtcNow))return;
-                if(item.Food!=null)petBiteAt=clock.Elapsed.TotalSeconds;
-                ReactPet(item.Food!=null?Expression.Satisfacción:Expression.Curiosidad);
-                RenderWorldPage();worldTabs[(int)WorldPage.Inventario].Focus();return;
+                var activity=item.Food!=null?PetActivity.Comer:item.Activity;
+                ApproachRoom(life.ActivityZone(activity),RoomActivity(activity),()=>{
+                    if(!life.UseWorldItem(item,DateTime.UtcNow)){RoomFeedback("Ese artículo ya no está disponible.");return;}
+                    if(item.Food!=null)petBiteAt=clock.Elapsed.TotalSeconds;
+                    ReactPet(item.Food!=null?Expression.Satisfacción:Expression.Curiosidad);
+                    if(worldPage==WorldPage.Inventario)RenderWorldPage();
+                });
+                return;
             }
             if(item.Shelf==PetShelf.Accesorios)
             {
@@ -254,6 +263,7 @@ namespace BaliDesktop
         }
         void ResetWorldPresentation()
         {
+            if(studyBeforeDecoration.HasValue){roomStudy=studyBeforeDecoration.Value;studyBeforeDecoration=null;}
             careOpen=false;worldDraft=null;worldDraftDirty=false;decorLight=null;worldPage=WorldPage.Habitacion;
             if(worldTabs==null)return;
             foreach(var tab in worldTabs)tab.IsEnabled=true;

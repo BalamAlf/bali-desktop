@@ -62,10 +62,14 @@ namespace BaliDesktop
         RoomStudy roomStudy;
         Viewbox roomViewport;
         double roomScale=1;
-        readonly System.Collections.Generic.List<Button> sceneSpots=new System.Collections.Generic.List<Button>();
+        enum RoomObject { Bed, Desk, Station, Games, Window, Shelf, Garden, Fern, Bali }
+        readonly System.Collections.Generic.Dictionary<RoomObject,Button> sceneSpots=new System.Collections.Generic.Dictionary<RoomObject,Button>();
         static readonly ControlTemplate silhouetteTemplate=(ControlTemplate)XamlReader.Parse(@"
 <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>
-<Grid><ContentPresenter IsHitTestVisible='False'/><Path x:Name='rim' Data='{TemplateBinding Tag}' Fill='Transparent' Stroke='Transparent' StrokeThickness='1.25'/></Grid>
+<Grid><ContentPresenter IsHitTestVisible='False'/>
+<Path Data='{TemplateBinding Tag}' Fill='Transparent'/>
+<Path x:Name='rim' IsHitTestVisible='False' Data='{TemplateBinding Tag}' Stroke='Transparent' StrokeThickness='1.25'/>
+</Grid>
 <ControlTemplate.Triggers>
 <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='rim' Property='Stroke' Value='#A0FFE7AB'/></Trigger>
 <Trigger Property='IsPressed' Value='True'><Setter TargetName='rim' Property='Fill' Value='#35FFF2B1'/></Trigger>
@@ -80,7 +84,7 @@ namespace BaliDesktop
         void SetRoomStudy(RoomStudy study)
         {
             roomStudy=study;roomArt.Study=study;
-            for(int i=0;i<sceneSpots.Count;i++)SetSpotShape(sceneSpots[i],RoomPlates.Outline(study,i));
+            foreach(var spot in sceneSpots)if(spot.Key!=RoomObject.Bali)SetSpotShape(spot.Value,RoomPlates.Outline(study,(int)spot.Key));
             terminalCursor.Visibility=study==RoomStudy.Taller?Visibility.Visible:Visibility.Collapsed;
             ShowRoomState(clock.Elapsed.TotalSeconds);RefreshPetLife();
         }
@@ -90,7 +94,12 @@ namespace BaliDesktop
             foreach(RoomStudy style in Enum.GetValues(typeof(RoomStudy))){
                 var choice=style;var item=new MenuItem{Header=style==RoomStudy.Taller?"Taller personalizable":style==RoomStudy.Diorama?"A · Diorama de latón":"B · Puerto de píxeles"};
                 if(roomStudy==style)item.Icon=new TextBlock{Text="✓"};
-                item.Click+=(s,e)=>SetRoomStudy(choice);menu.Items.Add(item);
+                item.Click+=(s,e)=>{
+                    if(worldDraftDirty){RoomFeedback("Guarda o cancela los cambios de decoración.");return;}
+                    if(worldPage==WorldPage.Decoracion)OpenWorldPage(WorldPage.Habitacion);
+                    settings.Experience.RoomScene=choice==RoomStudy.Taller?1:choice==RoomStudy.Puerto?2:0;
+                    SetRoomStudy(choice);Save();
+                };menu.Items.Add(item);
             }
             menu.Items.Add(new Separator());
             var scale=new MenuItem{Header="Escala del escenario"};menu.Items.Add(scale);
