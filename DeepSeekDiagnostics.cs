@@ -3,6 +3,9 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Collections.Generic;
+using System.Web.Script.Serialization;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
@@ -14,12 +17,13 @@ namespace BaliDesktop
     static class DeepSeekDiagnostics
     {
         const string Host="api.deepseek.com";
-        public static int Run(string file)
+        public static int Run(string file,bool inspectAccount=false)
         {
             using(var output=new StreamWriter(file))
             {
                 var folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BaliDesktop");
-                return Probe(output,new CredentialVault(folder)).GetAwaiter().GetResult();
+                var vault=new CredentialVault(folder);
+                return inspectAccount?Account(output,vault).GetAwaiter().GetResult():Probe(output,vault).GetAwaiter().GetResult();
             }
         }
         public static async Task<string> Inspect(CredentialVault vault)
@@ -82,6 +86,32 @@ namespace BaliDesktop
             }
             catch(Exception e) { output.WriteLine("DPAPI: "+Chain(e)); }
             return result;
+        }
+        static async Task<int> Account(TextWriter output,CredentialVault vault)
+        {
+            try
+            {
+                if(!vault.Exists) {output.WriteLine("DPAPI: no hay credencial guardada.");return 1;}
+                using(var client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){MaxResponseContentBufferSize=65536})
+                using(var request=new HttpRequestMessage(HttpMethod.Get,"https://api.deepseek.com/user/balance"))
+                using(var limit=new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+                {
+                    request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",vault.Read());
+                    using(var response=await client.SendAsync(request,limit.Token).ConfigureAwait(false))
+                    {
+                        output.WriteLine("Consulta de cuenta sin inferencia: HTTP "+(int)response.StatusCode+".");
+                        if(!response.IsSuccessStatusCode)return 1;
+                        var json=new JavaScriptSerializer().DeserializeObject(await response.Content.ReadAsStringAsync().ConfigureAwait(false))
+                            as IDictionary<string,object>;
+                        object value;
+                        if(json==null || !json.TryGetValue("is_available",out value) || !(value is bool))
+                        {output.WriteLine("La cuenta no informó disponibilidad de saldo.");return 1;}
+                        output.WriteLine((bool)value?"Saldo suficiente para consultas.":"Saldo insuficiente para consultas.");
+                        return 0;
+                    }
+                }
+            }
+            catch(Exception e) {output.WriteLine("Diagnóstico de cuenta: "+Chain(e));return 1;}
         }
         internal static string Chain(Exception error)
         {

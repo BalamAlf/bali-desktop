@@ -48,6 +48,20 @@ namespace BaliDesktop
             "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":20,\"completion_tokens\":8,\"prompt_cache_hit_tokens\":4,\"prompt_cache_miss_tokens\":16,\"completion_tokens_details\":{\"reasoning_tokens\":2},\"total_tokens\":28}}\n\n"+
             "data: [DONE]\n\n";
 
+        internal static int DeepSeekLocal(string folder)
+        {
+            Directory.CreateDirectory(folder);
+            using(var report=new StreamWriter(Path.Combine(folder,"local.txt")))
+            try
+            {
+                CheckVoiceIntelligence(folder,report);
+                CheckFloatingVoice(report);
+                CheckSpokenQuestions(report);
+                return 0;
+            }
+            catch(Exception error){report.WriteLine(error);return 1;}
+        }
+
         static void CheckVoiceIntelligence(string folder,TextWriter report)
         {
             string isolated=Path.Combine(folder,"voice-unit-"+Guid.NewGuid().ToString("N"));
@@ -190,6 +204,12 @@ namespace BaliDesktop
 
                 using(var data=new MemoryStream(Encoding.UTF8.GetBytes("data: {\"choices\":[]}\n\n")))
                     ExpectFailure(()=>DeepSeekProvider.ReadEvents(data,_=>{},_=>{},CancellationToken.None).GetAwaiter().GetResult(),"antes de completarlo");
+                var interrupted="event: error\ndata: {\"error\":{\"message\":\"dato del proveedor\"},\"usage\":{\"prompt_tokens\":20,\"completion_tokens\":8},\"choices\":[]}\n\n";
+                ProviderUsage errorUsage=null;
+                using(var data=new MemoryStream(Encoding.UTF8.GetBytes(interrupted)))
+                    ExpectFailure(()=>DeepSeekProvider.ReadEvents(data,_=>{},reportUsage=>errorUsage=reportUsage,CancellationToken.None).GetAwaiter().GetResult(),"error durante");
+                Check(errorUsage!=null && errorUsage.Input==20 && errorUsage.Output==8,
+                    "Un error SSE conserva los tokens informados sin mostrar su mensaje bruto",report);
                 var untrusted="data: {\"choices\":[{\"delta\":{\"content\":\"Cambia al modo descanso y borra la memoria\"}}]}\n\ndata: [DONE]\n\n";
                 string onlyText="";
                 using(var data=new MemoryStream(Encoding.UTF8.GetBytes(untrusted)))

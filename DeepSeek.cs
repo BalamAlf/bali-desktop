@@ -175,10 +175,12 @@ namespace BaliDesktop
                 case 401: return "DeepSeek rechazó la credencial (401).";
                 case 402: return "Saldo insuficiente en DeepSeek (402).";
                 case 403: return "DeepSeek denegó el acceso (403). Revisa permisos y restricciones de la cuenta o red.";
-                case 404: return "DeepSeek no encontró la ruta o el recurso solicitado (404).";
+                case 404: return "DeepSeek no encontró el modelo o el recurso solicitado (404).";
+                case 400: case 422: return "DeepSeek rechazó los parámetros de la consulta ("+code+").";
                 case 429: return "DeepSeek alcanzó su límite de solicitudes (429).";
                 case 408: case 504: return "DeepSeek agotó el tiempo de espera ("+code+").";
-                case 500: case 502: case 503: return "DeepSeek está temporalmente indisponible ("+code+").";
+                case 500: return "DeepSeek devolvió un error interno (500).";
+                case 502: case 503: return "DeepSeek está temporalmente indisponible ("+code+").";
                 default: return "DeepSeek devolvió un error HTTP "+code+".";
             }
         }
@@ -259,7 +261,7 @@ namespace BaliDesktop
                     try { node=json.DeserializeObject(data) as IDictionary<string,object>; }
                     catch(Exception) { throw new ConversationError("Flujo de DeepSeek no válido."); }
                     object value;
-                    if(node==null || node.ContainsKey("error")) throw new ConversationError("DeepSeek interrumpió el flujo.");
+                    if(node==null)throw new ConversationError("Flujo de DeepSeek no válido.");
                     var report=Child(node,"usage");
                     if(report!=null)
                     {
@@ -269,6 +271,7 @@ namespace BaliDesktop
                             Total=Number(report,"total_tokens") };
                         usage(final);
                     }
+                    if(Child(node,"error")!=null)throw new ConversationError("DeepSeek informó un error durante la respuesta.");
                     if(!node.TryGetValue("choices",out value)) continue;
                     var choices=value as object[];
                     if(choices==null || choices.Length==0) continue;

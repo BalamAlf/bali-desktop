@@ -235,8 +235,12 @@ namespace BaliDesktop
         {
             if(!settings.Intelligence.DirectVoiceOnline)
             { SpeakFloatingNotice("Las consultas a DeepSeek por voz están desactivadas."); return false; }
-            if(!settings.Intelligence.Enabled || !settings.Intelligence.Verified || !vault.Exists)
-            { SpeakFloatingNotice("DeepSeek no está disponible. Puedo responder consultas locales."); return false; }
+            if(!settings.Intelligence.Enabled)
+            { SpeakFloatingNotice("DeepSeek está desactivado. Puedo responder consultas locales."); return false; }
+            if(!vault.Exists)
+            { SpeakFloatingNotice("Falta la credencial protegida de DeepSeek."); return false; }
+            if(!settings.Intelligence.Verified)
+            { SpeakFloatingNotice("Primero autoriza la prueba controlada de DeepSeek en Inteligencia."); return false; }
             return true;
         }
         void SendFloatingQuestion(string recognized)

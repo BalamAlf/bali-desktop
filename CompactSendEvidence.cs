@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -31,7 +31,7 @@ namespace BaliDesktop
         {
             public readonly SemaphoreSlim Start=new SemaphoreSlim(0),Finish=new SemaphoreSlim(0);
             public int Calls;
-            public bool Fail,Long;
+            public bool Fail,Long,Hold;
             public async Task<ProviderUsage> StreamAsync(string key,IntelligenceSettings options,IList<ChatLine> messages,
                 Action<string> output,Action<ProviderUsage> usage,CancellationToken token)
             {
@@ -41,6 +41,7 @@ namespace BaliDesktop
                     output("Una VPN crea una conexión cifrada. ");
                     await Finish.WaitAsync(token);
                 }
+                if(Hold)await Finish.WaitAsync(token);
                 if(Fail)throw new ConversationError("Error de conexión simulado.");
                 output(Long?String.Join("\n\n",Enumerable.Range(1,14).Select(i=>i+". Este párrafo de prueba permite comprobar el desplazamiento interno del historial.")):
                     "Ayuda a proteger el tráfico entre tu equipo y el servidor VPN.");
@@ -98,10 +99,12 @@ namespace BaliDesktop
                             compactWindow.AllowsTransparency && compactScroll.Visibility==Visibility.Collapsed,"Editor vacío enfocado y sin marco nativo");
                         CompactEvidenceCheckpoint("01 · Editor vacío");
                         CompactEvidencePhoto("01-editor-vacio.png");
-                        compactInput.Text=CompactEvidenceQuestion;CompactEvidenceOnline();CompactEvidenceNext(now);break;
+                        TogglePetLife(true);OpenPetLife();OpenFloatingWriting();
+                        compactInput.Text=CompactEvidenceQuestion;PetClickTest(compactSend);CompactEvidenceNext(now);break;
                     case 2:
                         if(now-compactEvidenceSince<.28)return;
-                        SmartResult(busyConversation && compactLive==null && session.Any(x=>x.Role=="user" && x.Text==CompactEvidenceQuestion),
+                        if(!busyConversation)throw new InvalidOperationException("La flecha dejó la consulta general sin iniciar un turno de DeepSeek.");
+                        SmartResult(PetPanelVisible && busyConversation && compactLive==null && session.Any(x=>x.Role=="user" && x.Text==CompactEvidenceQuestion),
                             "La pregunta se muestra antes de recibir el primer fragmento");
                         CompactEvidenceCheckpoint("02 · Pregunta enviada");
                         CompactEvidencePhoto("02-pregunta-enviada.png");
@@ -147,7 +150,12 @@ namespace BaliDesktop
                             compactStatus.Text.Contains("Error de conexión"),"El error del proveedor aparece junto al editor");
                         CompactEvidenceCheckpoint("Error de conexión");
                         compactEvidenceProvider.Fail=false;compactEvidenceProvider.Long=true;
-                        compactInput.Text="¿Qué es SQL?";CompactEvidenceOnline();CompactEvidenceNext(now);break;
+                        TogglePetLife(false);
+                        compactInput.Text="¿Qué es SQL?";
+                        compactInput.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(compactInput),0,Key.Enter)
+                            {RoutedEvent=Keyboard.PreviewKeyDownEvent,Source=compactInput});
+                        SmartResult(!PetPanelVisible && busyConversation,"Enter consulta con Bali Life desactivado");
+                        CompactEvidenceNext(now);break;
                     case 7:
                         if(busyConversation || now-compactEvidenceSince<.35)return;
                         SmartResult(compactScroll.ScrollableHeight>80 && compactScroll.ComputedVerticalScrollBarVisibility==Visibility.Visible &&
@@ -180,6 +188,23 @@ namespace BaliDesktop
                         CompactEvidenceCheckpoint("Voz y regreso al editor");
                         SmartResult(compactEvidenceWindows.Count(window=>window.Title.StartsWith("Bali · ",StringComparison.Ordinal))==1 &&
                             panel==null,"Se observó un solo chat WPF, sin ventana tradicional ni panel principal");
+                        settings.Experience.CompactResponse=0;
+                        compactEvidenceProvider.Hold=true;
+                        compactInput.Text="¿Qué es DNS?";PetClickTest(compactSend);CompactEvidenceNext(now);break;
+                    case 11:
+                        if(compactEvidenceProvider.Calls!=5)return;
+                        PetClickTest(compactCancel);CompactEvidenceNext(now);break;
+                    case 12:
+                        if(busyConversation)return;
+                        SmartResult(dialogue.Find("chat").Phase==DialoguePhase.Cancelled && usageLedger.Rows.Last().Status.Contains("cancelada"),
+                            "Cancelar durante la consulta libera el turno sin reintentar");
+                        compactEvidenceProvider.Hold=false;
+                        compactInput.Text="¿Qué es TLS?";PetClickTest(compactSend);CompactEvidenceNext(now);break;
+                    case 13:
+                        if(busyConversation)return;
+                        SmartResult(compactEvidenceProvider.Calls==6 && dialogue.Find("chat").Phase==DialoguePhase.Complete,
+                            "La siguiente consulta completa en la misma ventana después de cancelar");
+                        CompactEvidenceCheckpoint("Consulta tras cancelar");
                         Shutdown(smartFailed?1:0);break;
                 }
             }

@@ -157,7 +157,9 @@ namespace BaliDesktop
         }
         bool SubmitTyped(string text,bool online,string channel)
         {
-            if(text.Length==0 || floatingActive || busyConversation || capture!=null || transcription!=null)return false;
+            if(text.Length==0)return false;
+            if(floatingActive || busyConversation || capture!=null || transcription!=null)
+            {SetDialogueStatus(null,"Hay un turno activo. Termínalo o cancélalo antes de enviar otro.");return false;}
             var running=dialogue.Find(channel);
             if(RouteAgentControl(text,channel,false))return true;
             if(running!=null && running.Phase==DialoguePhase.Executing)
@@ -171,7 +173,10 @@ namespace BaliDesktop
                     return true;
                 var reply=conversation.Respond(text,settings.Memory);
                 if(reply.Intent!=Intent.Unknown){Respond(text,false,reply);return true;}
-                if(!online)
+                bool directQuestion=channel=="chat" && settings.Intelligence.Enabled && settings.Intelligence.Verified &&
+                    (SpokenQuestion.IsInformational(text) || settings.Intelligence.VoiceTopicContext &&
+                    VoiceSession.IsFollowUp(text) && voiceSession.Topic(clock.Elapsed.TotalSeconds,settings.Intelligence.VoiceTopicSeconds)!=null);
+                if(!online && !directQuestion)
                 {
                     SetDialogueStatus(null,settings.Intelligence.Enabled?"Puedes enviar esta pregunta con el botón DeepSeek.":"DeepSeek está desactivado. Puedes usar los comandos locales.");
                     return false;
@@ -204,6 +209,7 @@ namespace BaliDesktop
                 context=proposalContext??visual??(proposal==null?ContextBuilder.Build(query,snapshot,settings.Memory,session,memoryBook,floating,
                     contextProject==null?Guid.Empty:contextProject.Id):ToolProposal.Context(text,snapshot));
                 key=vault.Read();
+                if(String.IsNullOrWhiteSpace(key))throw new ConversationError("La credencial protegida está vacía.");
             }
             catch(ConversationError ex) { if(floating) SpeakFloatingNotice(ex.Message); else SetDialogueStatus(result,ex.Message); return; }
             catch(InvalidOperationException ex) { if(floating) SpeakFloatingNotice(ex.Message); else SetDialogueStatus(result,ex.Message); return; }
@@ -291,7 +297,8 @@ namespace BaliDesktop
             {
                 active.Phase=owned.IsCancellationRequested?DialoguePhase.Cancelled:DialoguePhase.Error;
                 active.Error=owned.IsCancellationRequested?null:ex.Message;
-                connection=owned.IsCancellationRequested?"Consulta cancelada":"Última consulta no disponible";
+                connection=owned.IsCancellationRequested?"Consulta cancelada":ex.Message;
+                if(!owned.IsCancellationRequested)store.Log("DeepSeek: "+ex.Message);
                 if(!owned.IsCancellationRequested && (proposal==null || panel==originalPanel)) SetDialogueStatus(result,ex.Message);
                 if(visual!=null && !owned.IsCancellationRequested)
                 {

@@ -62,6 +62,8 @@ namespace BaliDesktop
                 if (args.Length > 0 && args[0] == "--test") return Tests.Run(args[1]);
                 if (args.Length > 0 && args[0] == "--probe") return Tests.Probe(args[1]);
                 if (args.Length > 1 && args[0] == "--deepseek-diagnostics") return DeepSeekDiagnostics.Run(args[1]);
+                if (args.Length > 1 && args[0] == "--deepseek-local-check") return Tests.DeepSeekLocal(args[1]);
+                if (args.Length > 1 && args[0] == "--deepseek-account-check") return DeepSeekDiagnostics.Run(args[1],true);
                 if (args.Length > 1 && args[0] == "--audio-check") return Tests.AudioEvidence(args[1]);
                 if (args.Length > 1 && args[0] == "--speech-timing") return SpeechTimingProbe.Run(args[1]);
                 if (args.Length > 1 && args[0] == "--floating-input") return Tests.FloatingInput(args[1]);
@@ -82,11 +84,12 @@ namespace BaliDesktop
                 if (args.Length > 1 && args[0] == "--computer-fixture") return Tests.ComputerFixture(args[1]);
                 if (args.Length > 1 && args[0] == "--pdf-text") return PersonalDocuments.PdfWorker(args[1]);
                 bool petCheck=args.Length>1 && (args[0]=="--bali-life-check" || args[0]=="--bali-life-restore" || args[0]=="--bali-life-layout");
-                bool validate = petCheck || args.Length > 1 && (args[0] == "--validate" || args[0] == "--restart-test" || args[0]=="--agent-check" || args[0]=="--voice-ui-check" || args[0]=="--lips-check" || args[0]=="--floating-check" || args[0]=="--personal-check" || args[0]=="--workflow-check" || args[0]=="--experience-check" || args[0]=="--rc1-check" || args[0]=="--smart-check" || args[0]=="--compact-send-check" || args[0]=="--memory-check" || args[0]=="--personal-agent-check" || args[0]=="--initiative-check" || args[0]=="--objective-seed" || args[0]=="--objective-restore");
+                bool liveCheck=args.Length==2 && args[0]=="--deepseek-live-once";
+                bool validate = liveCheck || petCheck || args.Length > 1 && (args[0] == "--validate" || args[0] == "--restart-test" || args[0]=="--agent-check" || args[0]=="--voice-ui-check" || args[0]=="--lips-check" || args[0]=="--floating-check" || args[0]=="--personal-check" || args[0]=="--workflow-check" || args[0]=="--experience-check" || args[0]=="--rc1-check" || args[0]=="--smart-check" || args[0]=="--compact-send-check" || args[0]=="--memory-check" || args[0]=="--personal-agent-check" || args[0]=="--initiative-check" || args[0]=="--objective-seed" || args[0]=="--objective-restore");
                 bool owner;
-                using (var mutex = new Mutex(true,validate?@"Local\BaliDesktop.Validation":@"Local\BaliDesktop",out owner))
+                using (var mutex = new Mutex(true,validate && !liveCheck?@"Local\BaliDesktop.Validation":@"Local\BaliDesktop",out owner))
                 {
-                    if (!owner && !validate) return 0;
+                    if (!owner && (!validate || liveCheck)) return liveCheck?2:0;
                     string path = validate ? args[1] : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BaliDesktop");
                     var app = new BaliApp(new Store(path));
                     app.floatingValidation=validate && args[0]=="--floating-check";
@@ -99,6 +102,7 @@ namespace BaliDesktop
                     app.personalAgentValidation=validate && args[0]=="--personal-agent-check";
                     app.initiativeValidation=validate && args[0]=="--initiative-check";
                     if(petCheck)app.petValidation=args[0];
+                    app.deepSeekLiveCheck=liveCheck;
                     if(validate && (args[0]=="--objective-seed" || args[0]=="--objective-restore"))app.objectiveValidation=args[0];
                     app.personalValidation=validate && args[0]=="--personal-check";
                     app.testCalculator=app.personalValidation && args.Contains("--calculator-check");

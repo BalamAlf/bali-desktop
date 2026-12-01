@@ -408,10 +408,10 @@ namespace BaliDesktop
                 if(compactLive==null){compactLive=MessageText(partial);compactMessages.Children.Add(compactLive);changed=true;}
                 else if(compactLive.Text!=partial){compactLive.Text=partial;changed=true;}
             }
-            compactProvider.Text=(settings.Intelligence.Enabled && settings.Intelligence.Verified?"DeepSeek a petición":"Proveedor local")+
+            compactProvider.Text=(settings.Intelligence.Enabled && settings.Intelligence.Verified?"DeepSeek para preguntas generales":"Proveedor local")+
                 " · "+(settings.Experience.CompactResponse==0?"Sin locución":"Con locución");
             var privacy=settings.Intelligence;
-            compactProvider.ToolTip="DeepSeek puede recibir tu consulta"+(privacy.VoiceTopicContext?", el tema reciente":"")+
+            compactProvider.ToolTip="Enviar y Enter resuelven primero los comandos locales. Si DeepSeek está verificado, recibe tu consulta general"+(privacy.VoiceTopicContext?", el tema reciente":"")+
                 (privacy.ShareHistory?", últimos mensajes permitidos":"")+(privacy.ShareMemories?", recuerdos aprobados":"")+
                 (privacy.ShareState?", estado de Bali":"")+(privacy.ShareHabits?", hábitos autorizados":"")+
                 ". Los resultados solo locales quedan fuera del historial enviado.";
