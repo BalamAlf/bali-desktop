@@ -29,15 +29,16 @@ namespace BaliDesktop
         bool careOpen;
         void BuildWorldControls(Panel body)
         {
-            var nav=new WrapPanel{Margin=new Thickness(0,7,0,4)};body.Children.Add(nav);
+            var nav=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,1,0,2)};body.Children.Add(nav);
+            var icons=new[]{"M10,17 L3,10 C-1,4 7,2 10,7 C13,2 21,4 17,10Z","M3,7 L10,3 17,7 10,11Z M3,7 V15 L10,19 17,15 V7 M10,11 V19","M4,5 H16 M4,10 H16 M4,15 H16 M7,3 V7 M13,8 V12 M9,13 V17","M3,9 L10,3 17,9 M5,8 V17 H15 V8","M3,3 H16 V17 H3Z","M3,15 L8,10 11,12 17,5"};
             worldTabs=new Button[WorldPages.Length];
             for(int i=0;i<WorldPages.Length;i++)
             {
                 var page=(WorldPage)i;
-                worldTabs[i]=PetControl(nav,WorldPages[i],()=>{if(page==WorldPage.Habitacion)careOpen=worldPage!=page || !careOpen;OpenWorldPage(page);});
+                worldTabs[i]=PetIcon(nav,WorldPages[i],icons[i],()=>{if(page==WorldPage.Habitacion)careOpen=worldPage!=page || !careOpen;OpenWorldPage(page);});
                 if(i>=4)worldTabs[i].Visibility=Visibility.Collapsed;
             }
-            PetControl(nav,"Juegos",()=>{if(worldDraftDirty)return;OpenWorldPage(WorldPage.Habitacion);if(life.PetProgress.Sequence==null)BeginPetGame();});
+            PetIcon(nav,"Juegos","M4,7 H16 L18,14 L16,16 L12,13 H8 L4,16 L2,14Z M5,10 H9 M7,8 V12 M13,10 H14 M15,12 H16",()=>{if(worldDraftDirty)return;OpenWorldPage(WorldPage.Habitacion);if(life.PetProgress.Sequence==null)BeginPetGame();});
             worldPanel=new StackPanel{Margin=new Thickness(1,0,0,9)};body.Children.Add(worldPanel);
             SetWorldTab();
         }
@@ -46,7 +47,9 @@ namespace BaliDesktop
             for(int i=0;i<worldTabs.Length;i++)
             {
                 bool selected=(int)worldPage==i;
-                worldTabs[i].FontWeight=selected?FontWeights.Bold:FontWeights.Normal;
+                worldTabs[i].Opacity=selected?1:.85;
+                ToolTipService.SetShowOnDisabled(worldTabs[i],true);
+                worldTabs[i].ToolTip=WorldPages[i];
                 System.Windows.Automation.AutomationProperties.SetItemStatus(worldTabs[i],selected?"Seleccionado":"");
             }
             worldPanel.Visibility=worldPage==WorldPage.Habitacion?Visibility.Collapsed:Visibility.Visible;
@@ -60,6 +63,7 @@ namespace BaliDesktop
                 SetRoomLighting(LivingRoomArt.AtHour(DateTime.Now.Hour),clock.Elapsed.TotalSeconds,true);
             }
             worldPage=page;SetWorldTab();
+            if(page==WorldPage.Decoracion && roomStudy!=RoomStudy.Taller)SetRoomStudy(RoomStudy.Taller);
             if(page==WorldPage.Personalizacion || page==WorldPage.Decoracion)
             {
                 if(worldDraft==null)worldDraft=life.World.Design.Copy();
@@ -91,7 +95,7 @@ namespace BaliDesktop
         {
             worldDraftDirty=true;UpdateWorldDesign();
             worldDraftInfo.Text="Vista previa · Usa Guardar o Cancelar.";
-            foreach(var tab in worldTabs)tab.IsEnabled=(string)tab.Content==WorldPages[(int)worldPage];
+            foreach(var tab in worldTabs)tab.IsEnabled=tab==worldTabs[(int)worldPage];
         }
         WrapPanel WorldRow(Panel parent)
         {

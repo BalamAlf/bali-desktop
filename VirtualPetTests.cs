@@ -125,6 +125,25 @@ namespace BaliDesktop
         {
             try
             {
+                if(petValidation=="--room-study-check"){
+                    if(now<2)return;
+                    if(petTestStage==0){
+                        TogglePetLife(true);OpenPetLife();SetRoomLighting(RoomLight.Morning,now,true);
+                        petWindow.UpdateLayout();PetSample(now);petTestStage++;return;
+                    }
+                    if(now-petTestAt<5)return;
+                    if(petTestStage==1){
+                        PetMeasure("Escena en reposo",now);Capture(petWindow,"estudio.png");
+                        SmartResult(petScroll.ScrollableHeight<1,"La habitación cabe sin barra lateral");
+                        var bed=sceneSpots[0];var shape=(System.Windows.Media.Geometry)bed.Tag;
+                        SmartResult(bed.InputHitTest(new Point(.1,.1))==null && bed.InputHitTest(shape.Bounds.Location+(new Vector(shape.Bounds.Width*.5,shape.Bounds.Height*.55)))!=null,"La silueta de la cama acepta el interior y excluye su esquina");
+                        bed.Focus();SmartResult(bed.IsKeyboardFocused,"La cama recibe foco de teclado");PetClickTest(bed);
+                        PetSample(now);petTestStage++;return;
+                    }
+                    PetMeasure("Desplazamiento y reposo sobre cama",now);
+                    SmartResult(roomRobot.Recline>.95 && roomPosition==RoomAnchor(RoomZone.Bed),"Bali llega a la cama y termina de acostarse");
+                    Capture(petWindow,"descanso.png");Shutdown(smartFailed?1:0);return;
+                }
                 if(now>205)throw new TimeoutException("Prueba de Bali Life.");
                 if(petValidation=="--bali-life-layout")
                 {

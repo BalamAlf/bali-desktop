@@ -17,7 +17,7 @@ $source = Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' | ForEach-Obje
 $icon = Join-Path $PSScriptRoot 'installer\BaliDesktop.ico'
 [string[]]$iconOption = @()
 if (Test-Path -LiteralPath $icon) { $iconOption += "/win32icon:$icon" }
-& $compiler /nologo /warn:4 /optimize+ /target:winexe /platform:x64 "/out:$exe" "/win32manifest:$PSScriptRoot\Bali.manifest" @iconOption @refs @source
+& $compiler /nologo /warn:4 /optimize+ /target:winexe /platform:x64 "/out:$exe" "/win32manifest:$PSScriptRoot\Bali.manifest" @iconOption @refs @source "/resource:$PSScriptRoot\art\room\Diorama.png,Diorama.png" "/resource:$PSScriptRoot\art\room\Puerto.png,Puerto.png" "/resource:$PSScriptRoot\art\room\Torso.png,Torso.png"
 if ($LASTEXITCODE -ne 0) { throw "La compilación falló ($LASTEXITCODE)." }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $vendor=Join-Path $PSScriptRoot 'vendor'

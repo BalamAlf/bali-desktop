@@ -60,7 +60,7 @@ namespace BaliDesktop
             Head=new Face(expressions,style){Width=68,Height=68,Options=options,IsHitTestVisible=false,RenderTransform=visor};
             Children.Add(Head);
             eyewear=new RobotEyewear(this){Visibility=Visibility.Collapsed};Children.Add(eyewear);
-            var pose=new TransformGroup();pose.Children.Add(lie);pose.Children.Add(shift);pose.Children.Add(new ScaleTransform(.84,.84,52,FootY));RenderTransform=pose;
+            var pose=new TransformGroup();pose.Children.Add(lie);pose.Children.Add(shift);pose.Children.Add(new ScaleTransform(.71,.74,52,FootY));RenderTransform=pose;
         }
         public RoomStance Stance {get{return stance;}}
         public double Gait {get{return stride;}}
@@ -75,8 +75,8 @@ namespace BaliDesktop
             lay=previousLay+((next==RoomStance.Sleep?1:0)-previousLay)*progress;
             seat=previousSeat+((next==RoomStance.Sit || next==RoomStance.Play || next==RoomStance.Charge || next==RoomStance.Read ||
                 next==RoomStance.Draw || next==RoomStance.Listen?1:0)-previousSeat)*progress;
-            lie.Angle=-lay*65;
-            shift.X=-lay*5;shift.Y=-lay*31;
+            lie.Angle=lay*68;
+            shift.X=-lay*5;shift.Y=-lay*16;
             double nod=next==RoomStance.Eat?2+Math.Sin(time*5)*1.5:next==RoomStance.Sleep?Math.Sin(time*1.8)*.7:Math.Sin(time*1.9)*.7;
             if(next==RoomStance.Read || next==RoomStance.Draw)nod=3+Math.Sin(time*1.6);
             if(next==RoomStance.Listen)nod=Math.Sin(time*3)*1.8;
@@ -122,11 +122,16 @@ namespace BaliDesktop
             Round(dc,Shell,27+turn,46+y,46,43,18);
             Round(dc,Seam,27+turn,77+y,49,5,2);
             Round(dc,Edge,30+turn,77+y,40,1.2,.5);
+            for(int screw=0;screw<2;screw++){Circle(dc,Edge,new Point(32+turn+screw*38,59+y),2);Circle(dc,Joint,new Point(32+turn+screw*38,59+y),.9);}
             Round(dc,Dark,40+turn,63+y,25,11,4);
             Circle(dc,Amber,new Point(45+turn,68+y),2.6);
             Circle(dc,White,new Point(45+turn,67.5+y),1.1);
             Round(dc,Signal,51+turn,67+y,9,2.3,1);
             for(int i=0;i<3;i++)Round(dc,Seam,47+turn+i*4,86+y,1.7,4,1);
+            if(design.Shell==0 && design.Finish==0){
+                dc.DrawImage(RoomPlates.Torso,new Rect(24+turn,49+y,55,45));
+                Round(dc,Signal,55+turn,72+y,9,2,1);
+            }
             if(design.Has(GearSlot.Chest,"badge"))
             {Circle(dc,Dark,new Point(67+turn,74+y),4.9);Circle(dc,White,new Point(67+turn,74+y),3.4);}
             Round(dc,Rubber,40+turn,92+y,24,5,2);

@@ -14,6 +14,8 @@ namespace BaliDesktop
         readonly int[] variants=new int[9];
         RoomLight previous,current;
         double blend=1;
+        RoomStudy study;
+        public RoomStudy Study {get{return study;}set{if(study!=value){study=value;scenes.Clear();InvalidateVisual();}}}
         readonly Dictionary<string,Brush> colors=new Dictionary<string,Brush>();
         public void SetDesign(PetRoomDesign design)
         {
@@ -47,7 +49,14 @@ namespace BaliDesktop
             DrawingGroup group;
             if(scenes.TryGetValue(light,out group))return group;
             group=new DrawingGroup();
-            using(var dc=group.Open())DrawRoom(dc,light);
+            using(var dc=group.Open()){
+                if(study==RoomStudy.Taller)DrawRoom(dc,light);
+                else{
+                    var rect=new Rect(0,0,SceneWidth,SceneHeight);
+                    dc.DrawImage(RoomPlates.Get(study),rect);
+                    if(light!=RoomLight.Morning)dc.DrawRectangle(Color(light==RoomLight.Night?"#44152452":"#119A5420"),null,rect);
+                }
+            }
             group.Freeze();scenes.Add(light,group);return group;
         }
         Brush Color(string hex)
@@ -126,10 +135,7 @@ namespace BaliDesktop
                 (Color)ColorConverter.ConvertFromString("#101D1D"),90);
             dc.DrawRoundedRectangle(backdrop,null,new Rect(0,0,SceneWidth,SceneHeight),16,16);
             Glow(dc,"#B3081514",310,262,294,100);
-            Pipe(dc,new Point(93,253),new Point(62,272),new Point(60,284),new Point(70,296),
-                new Point(115,317),new Point(138,309),new Point(139,271));
-            Pipe(dc,new Point(501,273),new Point(562,266),new Point(572,275),new Point(572,286),
-                new Point(550,305),new Point(443,346),new Point(423,342),new Point(411,327),new Point(410,295));
+
             Box(dc,0,0,1,1,-14,14,night?"#66402E":"#8C593A","#302F28","#4B3027");
             var planks=night?new[]{"#79503A","#68452F","#714631","#82553A"}:new[]{"#A76D45","#855235","#935C3A","#B17B50"};
             for(int i=0;i<20;i++)

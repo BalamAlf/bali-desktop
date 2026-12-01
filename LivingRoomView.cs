@@ -29,37 +29,50 @@ namespace BaliDesktop
         {
             roomCanvas=new Canvas{Width=LivingRoomArt.SceneWidth,Height=LivingRoomArt.SceneHeight,ClipToBounds=true};
             roomArt=new LivingRoomArt{Width=LivingRoomArt.SceneWidth,Height=LivingRoomArt.SceneHeight,IsHitTestVisible=false};
-            roomCanvas.Children.Add(roomArt);
+            roomArt.Study=roomStudy;roomCanvas.Children.Add(roomArt);
             var crt=LivingRoomArt.Floor(.54,.249,43);
             terminalCursor=new Rectangle{Width=5,Height=1.6,Fill=Brushes.DarkSlateGray,IsHitTestVisible=false};
             Canvas.SetLeft(terminalCursor,crt.X);Canvas.SetTop(terminalCursor,crt.Y);roomCanvas.Children.Add(terminalCursor);
-            RoomSpot("Cama · descansar",106,172,140,78,()=>DoPetAction(PetActivity.Dormir,Expression.Sueño));
-            RoomSpot("Computadora virtual",365,123,124,74,()=>DoPetAction(PetActivity.Computadora,Expression.Curiosidad));
-            RoomSpot("Estación de alimentación y recarga",337,236,76,60,OpenRoomFood);
-            RoomSpot("Zona de juegos · memoria visual",214,253,111,61,BeginPetGame);
-            RoomSpot("Ventana · observar",111,69,123,100,()=>DoPetAction(PetActivity.ObservarVentana,Expression.Curiosidad));
+            RoomSpot("Cama · descansar",()=>DoPetAction(PetActivity.Dormir,Expression.Sueño));
+            RoomSpot("Computadora virtual",()=>DoPetAction(PetActivity.Computadora,Expression.Curiosidad));
+            RoomSpot("Estación de alimentación y recarga",OpenRoomFood);
+            RoomSpot("Zona de juegos · memoria visual",BeginPetGame);
+            RoomSpot("Ventana · observar",()=>DoPetAction(PetActivity.ObservarVentana,Expression.Curiosidad));
 
-            RoomSpot("Estantería · ordenar",327,114,68,59,()=>DoPetAction(PetActivity.Ordenar,Expression.Curiosidad));
-            roomGarden=RoomSpot("Plantas · cuidar",468,145,58,56,()=>DoPetAction(PetActivity.CuidarPlanta,Expression.Curiosidad));
-            roomShelfPlants=RoomSpot("Helechos · cuidar",338,60,66,51,()=>DoPetAction(PetActivity.CuidarPlanta,Expression.Curiosidad));
+            RoomSpot("Estantería · ordenar",()=>DoPetAction(PetActivity.Ordenar,Expression.Curiosidad));
+            roomGarden=RoomSpot("Plantas · cuidar",()=>DoPetAction(PetActivity.CuidarPlanta,Expression.Curiosidad));
+            roomShelfPlants=RoomSpot("Helechos · cuidar",()=>DoPetAction(PetActivity.CuidarPlanta,Expression.Curiosidad));
             var shadowBrush=new RadialGradientBrush(Color.FromArgb(125,5,12,22),Color.FromArgb(0,5,12,22));
             shadowBrush.Freeze();
-            roomShadow=new Ellipse{Width=56,Height=18,Fill=shadowBrush,IsHitTestVisible=false};
+            roomShadow=new Ellipse{Width=44,Height=13,Fill=shadowBrush,IsHitTestVisible=false};
             roomCanvas.Children.Add(roomShadow);
             roomRobot=new RoomRobot(expressions,settings.Appearance,settings.Experience);
             roomFace=roomRobot.Head;
-            roomPet=RoomSpot("Bali · acariciar",0,0,RoomRobot.BodyWidth,RoomRobot.BodyHeight,()=>DoPetAction(PetActivity.Cariño,Expression.Alegría));
+            roomPet=RoomSpot("Bali · acariciar",()=>DoPetAction(PetActivity.Cariño,Expression.Alegría));
             roomPet.Content=roomRobot;
-            return new Viewbox{Stretch=Stretch.Uniform,Margin=new Thickness(0,0,0,7),Child=roomCanvas};
+            var body=Geometry.Parse("M20,20 Q49,4 80,19 L86,50 78,63 87,87 80,94 71,81 66,95 74,121 58,122 53,99 48,99 43,122 28,122 35,95 28,79 22,91 16,87 22,62 17,49Z");
+            body=body.Clone();body.Transform=roomRobot.RenderTransform;roomPet.Tag=body;
+            terminalCursor.Visibility=roomStudy==RoomStudy.Taller?Visibility.Visible:Visibility.Collapsed;
+            return roomViewport=new Viewbox{Stretch=Stretch.Uniform,Margin=new Thickness(0,0,0,7),Child=roomCanvas};
         }
 
-        Button RoomSpot(string label,double x,double y,double width,double height,Action action)
+        Button RoomSpot(string label,Action action)
         {
-            var button=new Button{Width=width,Height=height,Background=Brushes.Transparent,ToolTip=label,
-                Template=FloatingButtonTemplate,Cursor=System.Windows.Input.Cursors.Hand};
+            var button=new Button{Width=RoomRobot.BodyWidth,Height=RoomRobot.BodyHeight,Background=null,ToolTip=label,
+                FocusVisualStyle=null,Template=silhouetteTemplate,Cursor=System.Windows.Input.Cursors.Hand};
             Automation.SetName(button,label);
-            button.Click+=(s,e)=>action();
-            Canvas.SetLeft(button,x);Canvas.SetTop(button,y);roomCanvas.Children.Add(button);
+            button.Click+=(s,e)=>{
+                var edge=button.Template.FindName("rim",button) as Path;
+                if(edge!=null && !settings.Experience.ReduceMotion){
+                    var flash=new SolidColorBrush(System.Windows.Media.Color.FromArgb(65,255,229,160));edge.Fill=flash;
+                    flash.BeginAnimation(Brush.OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(1,0,TimeSpan.FromMilliseconds(180)));
+                }
+                action();
+            };
+            var menu=new ContextMenu{Resources=FloatingMenuResources(LightTheme)};var entry=new MenuItem{Header=label};
+            entry.Click+=(s,e)=>button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));menu.Items.Add(entry);button.ContextMenu=menu;
+            if(roomRobot==null){SetSpotShape(button,RoomPlates.Outline(roomStudy,sceneSpots.Count));sceneSpots.Add(button);}
+            roomCanvas.Children.Add(button);
             return button;
         }
 
@@ -69,7 +82,7 @@ namespace BaliDesktop
             foodMenuOpen=!foodMenuOpen;RefreshPetLife();
         }
 
-        static Point RoomAnchor(RoomZone zone){return RoomRoute.Foot(zone);}
+        Point RoomAnchor(RoomZone zone){return RoomPlates.Anchor(roomStudy,zone);}
 
         void ShowRoomState(double now)
         {
@@ -88,7 +101,7 @@ namespace BaliDesktop
             roomPosition=position;
             Canvas.SetLeft(roomPet,position.X-roomPet.Width/2);
             Canvas.SetTop(roomPet,position.Y-RoomRobot.FootY);
-            Canvas.SetLeft(roomShadow,position.X-roomShadow.Width/2);Canvas.SetTop(roomShadow,position.Y-8);
+            Canvas.SetLeft(roomShadow,position.X-roomShadow.Width/2);Canvas.SetTop(roomShadow,position.Y-7);
         }
 
         void SetRoomLighting(RoomLight next,double now,bool immediate=false)
@@ -121,7 +134,7 @@ namespace BaliDesktop
             var target=life.PetProgress.Zone;
             if(target!=roomDestination && roomTravelAt<0)
             {
-                roomRoute=new RoomRoute(roomDestination,target);
+                roomRoute=new RoomRoute(roomDestination,target,roomStudy);
                 roomFrom=roomPosition;roomTo=RoomAnchor(target);
                 roomDestination=target;
                 roomTravelAt=now;

@@ -100,6 +100,11 @@ namespace BaliDesktop
             BindPetInk(button,Control.ForegroundProperty);
             button.Click+=(s,e)=>click();parent.Children.Add(button);return button;
         }
+        void FitRoomView()
+        {
+            if(roomViewport!=null && petWindow.ActualHeight>100)
+                roomViewport.MaxHeight=Math.Max(95,Math.Min(372,petWindow.ActualHeight-95)*roomScale);
+        }
         void CreatePetLife()
         {
             petWindow=FloatingSurface(true);petWindow.Title="Bali Life";
@@ -110,7 +115,8 @@ namespace BaliDesktop
             var top=new DockPanel{VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(9,3,6,0)};stage.Children.Add(top);
             var close=new StackPanel{Orientation=Orientation.Horizontal};DockPanel.SetDock(close,Dock.Right);top.Children.Add(close);
             PetIcon(close,"Cerrar Bali Life","M5,5 L15,15 M5,15 L15,5",HidePetLife);
-            PetText(top,"Bali Life",18).FontWeight=FontWeights.SemiBold;
+            var artPicker=PetControl(top,"Bali Life  ⌄",()=>{});artPicker.HorizontalAlignment=HorizontalAlignment.Left;artPicker.FontWeight=FontWeights.SemiBold;
+            artPicker.ToolTip="Comparar estilos de habitación";artPicker.Click+=(s,e)=>RoomArtMenu(artPicker);
 
             var roomStatus=new DockPanel{Margin=new Thickness(1,0,1,7)};body.Children.Add(roomStatus);
             roomPeriod=PetText(roomStatus,"",12);roomPeriod.Width=55;roomPeriod.TextAlignment=TextAlignment.Right;DockPanel.SetDock(roomPeriod,Dock.Right);
@@ -159,8 +165,9 @@ namespace BaliDesktop
             petScroll.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)]=CompactScrollbar;
             petSurface=new Border{CornerRadius=new CornerRadius(18),BorderThickness=new Thickness(1),Child=petScroll};
             petWindow.Content=petSurface;
+            petWindow.SizeChanged+=(s,e)=>FitRoomView();
             petWindow.Closing+=(s,e)=>{if(!closing){e.Cancel=true;HidePetLife();}};
-            petWindow.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){if(worldDraft!=null)LeaveWorldEditor(false);else HidePetLife();e.Handled=true;}};
+            petWindow.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){if(worldDraft!=null)LeaveWorldEditor(false);else if(worldPage!=WorldPage.Habitacion || careOpen || foodMenuOpen){careOpen=foodMenuOpen=false;OpenWorldPage(WorldPage.Habitacion);}else HidePetLife();e.Handled=true;}};
         }
         void StylePetLife()
         {
@@ -252,7 +259,7 @@ namespace BaliDesktop
                 p.GamesWon+(p.GamesWon==1?" partida completa":" partidas completas")+" · Mejor secuencia "+p.BestSequence;
             petScore.Visibility=playing || petGameNote!=null?Visibility.Visible:Visibility.Collapsed;
             int height=worldPage==WorldPage.Personalizacion?768:worldPage!=WorldPage.Habitacion?690:
-                playing?700:careOpen || foodMenuOpen?650:445;
+                playing?700:careOpen || foodMenuOpen?650:468;
             if(petPanelHeight!=height)
             {
                 petPanelHeight=height;petWindow.Height=height;

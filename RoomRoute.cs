@@ -43,9 +43,13 @@ namespace BaliDesktop
             if(to==RoomZone.Garden)yield return GardenAisle;
             yield return Tile(to);
         }
-        public RoomRoute(RoomZone from,RoomZone to)
+        public RoomRoute(RoomZone from,RoomZone to,RoomStudy study=RoomStudy.Taller)
         {
-            screen=Tiles(from,to).Select(p=>LivingRoomArt.Floor(p.X,p.Y)).ToArray();
+            if(study!=RoomStudy.Taller){
+                var start=RoomPlates.Anchor(study,from);var end=RoomPlates.Anchor(study,to);
+                screen=new[]{start,new Point(start.X,Math.Max(start.Y,242)),new Point(end.X,Math.Max(end.Y,242)),end};
+            }
+            else screen=Tiles(from,to).Select(p=>LivingRoomArt.Floor(p.X,p.Y)).ToArray();
             for(int i=1;i<screen.Length;i++)Distance+=(screen[i]-screen[i-1]).Length;
         }
         public Point At(double travelled,out double heading)
