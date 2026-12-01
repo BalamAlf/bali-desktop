@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Media;
@@ -11,9 +11,22 @@ namespace BaliDesktop
     {
         public const double SceneWidth=620, SceneHeight=365;
         readonly Dictionary<RoomLight,DrawingGroup> scenes=new Dictionary<RoomLight,DrawingGroup>();
+        readonly int[] variants=new int[9];
         RoomLight previous,current;
         double blend=1;
         readonly Dictionary<string,Brush> colors=new Dictionary<string,Brush>();
+        public void SetDesign(PetRoomDesign design)
+        {
+            bool changed=false;
+            for(int i=0;i<variants.Length;i++)
+            {
+                changed|=variants[i]!=design.Room[i];
+                variants[i]=design.Room[i];
+            }
+            if(changed){scenes.Clear();InvalidateVisual();}
+        }
+        int At(RoomSlot slot){return variants[(int)slot];}
+        string Finish(RoomSlot slot,string original,string alternate){return At(slot)==1?alternate:original;}
         public static RoomLight AtHour(int hour)
         {return hour>=6 && hour<12?RoomLight.Morning:hour>=12 && hour<19?RoomLight.Afternoon:RoomLight.Night;}
         public static Point Floor(double x,double y,double z=0)
@@ -92,7 +105,7 @@ namespace BaliDesktop
         }
         void Bookcase(DrawingContext dc)
         {
-            Box(dc,.20,.065,.16,.065,0,76,"#9C6342","#4D3229","#71432D");
+            Box(dc,.20,.065,.16,.065,0,76,Finish(RoomSlot.Estanteria,"#9C6342","#A4554A"),"#4D3229",Finish(RoomSlot.Estanteria,"#71432D","#753A35"));
             var bookColors=new[]{"#BBC196","#9A5550","#5E8982","#B88756","#746779"};
             foreach(int height in new[]{16,36,56})
             {
@@ -104,7 +117,7 @@ namespace BaliDesktop
                 }
                 Box(dc,.203,.104,.153,.028,height-3,3,"#B37B50","#5C3A2A","#895635");
             }
-            Box(dc,.19,.057,.18,.08,75,5,"#BD8054","#553527","#99603E");
+            Box(dc,.19,.057,.18,.08,75,5,Finish(RoomSlot.Estanteria,"#BD8054","#CF8071"),"#553527",Finish(RoomSlot.Estanteria,"#99603E","#954B40"));
         }
         void DrawRoom(DrawingContext dc,RoomLight phase)
         {
@@ -128,8 +141,8 @@ namespace BaliDesktop
                 Line(dc,"#804A32",.8,Floor(join,n),Floor(join,n+.05));
                 Line(dc,"#35E9AE73",.55,Floor(.11,n+.027),Floor(.43+(i%4)*.1,n+.027));
             }
-            Shape(dc,night?"#454537":"#737460",Floor(0,0),Floor(0,1),Floor(0,1,110),Floor(0,0,110));
-            Shape(dc,night?"#594B38":"#968065",Floor(0,0),Floor(1,0),Floor(1,0,110),Floor(0,0,110));
+            Shape(dc,Finish(RoomSlot.Ambiente,night?"#454537":"#737460",night?"#343E2E":"#68764B"),Floor(0,0),Floor(0,1),Floor(0,1,110),Floor(0,0,110));
+            Shape(dc,Finish(RoomSlot.Ambiente,night?"#594B38":"#968065",night?"#4B5236":"#8D9166"),Floor(0,0),Floor(1,0),Floor(1,0,110),Floor(0,0,110));
             WindowQuad(dc,"#341F1D",0,1,14,1);
             RightWall(dc,"#513427",0,1,15,1);
             Line(dc,"#B78358",2,Floor(0,1,14),Floor(0,0,14));
@@ -157,16 +170,41 @@ namespace BaliDesktop
             StonePier(dc,.005,.012,.06,.077,112);
             StonePier(dc,.01,.863,.064,.13,108);
             StonePier(dc,.934,.007,.06,.065,110);
-            RightWall(dc,"#684335",.49,.17,99,61);
-            RightWall(dc,"#B38958",.505,.140,94,66);
-            RightWall(dc,"#566654",.515,.120,91,69);
-            Line(dc,"#ECD095",1.8,Floor(.53,0,74),Floor(.611,0,87));
-            Line(dc,"#ECD095",1.5,Floor(.55,0,83),Floor(.595,0,77));
+            if(At(RoomSlot.Cuadro)!=2)
+            {
+                RightWall(dc,"#684335",.49,.17,99,61);
+                RightWall(dc,"#B38958",.505,.140,94,66);
+                RightWall(dc,Finish(RoomSlot.Cuadro,"#566654","#263842"),.515,.120,91,69);
+                if(At(RoomSlot.Cuadro)==1)
+                {
+                    var orbit=Floor(.57,0,80);
+                    dc.DrawEllipse(null,new Pen(Color("#DCB477"),1.1),orbit,11,5);
+                    Dot(dc,"#F3DE9C",orbit.X,orbit.Y,3,3);
+                    Dot(dc,"#9DE2CB",orbit.X+9,orbit.Y-3,2,2);
+                }
+                else
+                {
+                    Line(dc,"#ECD095",1.8,Floor(.53,0,74),Floor(.611,0,87));
+                    Line(dc,"#ECD095",1.5,Floor(.55,0,83),Floor(.595,0,77));
+                }
+            }
             Bookcase(dc);
             Box(dc,.79,.08,.13,.18,0,38,"#895C41","#412E28","#66452F");
-            Line(dc,"#C2A184",2,Floor(.81,.261,25),Floor(.88,.261,25));
-            Plant(dc,.87,.14,38);
-            Plant(dc,.26,.093,80);
+            for(int row=0;row<3;row++)
+            {
+                double z=8+row*10;
+                Line(dc,"#523827",1,Floor(.80,.261,z),Floor(.91,.261,z));
+                var handle=Floor(.855,.261,z+4);
+                Panel(dc,"#C2A184",handle.X-3,handle.Y-1,6,2,1);
+            }
+            var clock=Floor(.88,.19,49);
+            Dot(dc,"#503C2F",clock.X,clock.Y,9,11);
+            Dot(dc,night?"#AC9B73":"#E6C78C",clock.X,clock.Y,6.4,8.3);
+            Line(dc,"#513C2E",1.1,clock,new Point(clock.X-1,clock.Y-4.5));
+            Line(dc,"#513C2E",1.1,clock,new Point(clock.X+3.5,clock.Y+1.8));
+            if(At(RoomSlot.Plantas)==0)Plant(dc,.87,.14,38);
+            if(At(RoomSlot.Plantas)!=2)Plant(dc,.26,.093,80);
+            if(At(RoomSlot.Plantas)==1)Plant(dc,.32,.093,80);
 
             // Bed, quilt and pillow.
             var bedShade=Floor(.27,.71);
@@ -174,13 +212,14 @@ namespace BaliDesktop
             Box(dc,.12,.56,.29,.31,0,13,"#955F42","#492B28","#6E4232");
             Box(dc,.12,.56,.29,.065,8,27,"#A98057","#624132","#815237");
             Box(dc,.135,.63,.26,.21,13,9,"#B8A585","#84715D","#A49A79");
-            Box(dc,.143,.72,.246,.112,22,3,night?"#905348":"#B1654F","#62443D","#8B4842");
+            Box(dc,.143,.72,.246,.112,22,3,Finish(RoomSlot.Cama,night?"#905348":"#B1654F",night?"#4A6F62":"#6A9B80"),"#62443D",Finish(RoomSlot.Cama,"#8B4842","#435E58"));
             Line(dc,"#E6A577",1.5,Floor(.15,.741,25),Floor(.386,.741,25));
             Line(dc,"#E6A577",1.5,Floor(.15,.813,25),Floor(.386,.813,25));
             for(int i=0;i<5;i++)
             {
                 double x=.164+i*.044;
-                Shape(dc,"#69504A",Floor(x,.772,25),Floor(x+.016,.751,25),Floor(x+.032,.772,25),Floor(x+.016,.793,25));
+                if(At(RoomSlot.Cama)==0)Shape(dc,"#69504A",Floor(x,.772,25),Floor(x+.016,.751,25),Floor(x+.032,.772,25),Floor(x+.016,.793,25));
+                else Line(dc,"#C9D5A0",1,Floor(x,.75,25),Floor(x,.805,25));
             }
             Box(dc,.16,.637,.105,.062,22,5,"#D6C097","#8C7B60","#A89070");
             Box(dc,.30,.637,.07,.062,22,5,"#C0AE84","#877255","#A89070");
@@ -190,7 +229,8 @@ namespace BaliDesktop
             Glow(dc,"#88101828",deskShade.X,deskShade.Y+12,67,30);
             Box(dc,.44,.16,.033,.13,0,25,"#936C4E","#4C382A","#72513B");
             Box(dc,.68,.16,.043,.14,0,25,"#7C6B54","#40352D","#715641");
-            Box(dc,.43,.15,.30,.16,25,4,"#AB754F","#57392C","#876046");
+            Box(dc,.43,.15,.30,.16,25,4,Finish(RoomSlot.Escritorio,"#AB754F","#795447"),"#57392C",Finish(RoomSlot.Escritorio,"#876046","#55382C"));
+            if(At(RoomSlot.Escritorio)==1)Box(dc,.46,.284,.22,.02,23,2,"#BEA079","#48352B","#9B764E");
             Box(dc,.445,.189,.042,.081,29,3,"#DDCC9F","#75684F","#B69A6F");
             Line(dc,"#897454",.7,Floor(.454,.201,32),Floor(.454,.256,32));
             Box(dc,.51,.159,.142,.089,29,33,"#AF8F6D","#584039","#79624F");
@@ -214,10 +254,16 @@ namespace BaliDesktop
 
             // Rug, controller, and feeding and charging dock.
             Slab(dc,"#44392F",.49,.53,.32,.39);
-            Slab(dc,night?"#3F6052":"#537361",.51,.55,.28,.35,1);
+            Slab(dc,Finish(RoomSlot.Alfombra,night?"#3F6052":"#537361",night?"#683B42":"#8D5156"),.51,.55,.28,.35,1);
             for(int i=0;i<3;i++)for(int j=0;j<3;j++)
             {
                 double x=.552+i*.097,y=.602+j*.112;
+                if(At(RoomSlot.Alfombra)==1)
+                {
+                    Line(dc,"#E3A47D",1.4,Floor(x-.04,y-.037,1),Floor(x+.04,y+.037,1));
+                    Line(dc,"#E3A47D",1.4,Floor(x-.04,y+.037,1),Floor(x+.04,y-.037,1));
+                    continue;
+                }
                 Shape(dc,"#C6915D",Floor(x-.032,y,1),Floor(x,y+.043,1),Floor(x+.032,y,1),Floor(x,y-.043,1));
                 Shape(dc,"#516E59",Floor(x-.024,y,1),Floor(x,y+.030,1),Floor(x+.024,y,1),Floor(x,y-.030,1));
             }
@@ -225,29 +271,30 @@ namespace BaliDesktop
             var pad=Floor(.675,.818,12);
             Line(dc,"#DEBEAE",2,new Point(pad.X-8,pad.Y),new Point(pad.X-2,pad.Y));
             Dot(dc,"#DCC1C0",pad.X+4,pad.Y,1.8,1.8);
-            Box(dc,.81,.48,.15,.23,0,12,"#75765D","#353D34","#5B5C47");
+            Box(dc,.81,.48,.15,.23,0,12,Finish(RoomSlot.Recarga,"#75765D","#BAB6A0"),"#353D34",Finish(RoomSlot.Recarga,"#5B5C47","#76887F"));
             Box(dc,.831,.52,.10,.061,12,6,"#788579","#354C46","#486057");
             var feed=Floor(.886,.548,20);
             var charge=Floor(.884,.625,17);
             Dot(dc,"#303733",charge.X,charge.Y,20,10);
-            Dot(dc,"#C59B66",charge.X,charge.Y-3,15,7);
+            Dot(dc,Finish(RoomSlot.Recarga,"#C59B66","#A3DCCC"),charge.X,charge.Y-3,15,7);
             Dot(dc,"#426A5C",charge.X,charge.Y-3,11,5);
             Dot(dc,"#BEE7CD",feed.X,feed.Y,10,5);
             Dot(dc,"#465B51",feed.X,feed.Y,6,2.6);
             if(night)Glow(dc,"#6590EADC",feed.X,feed.Y+4,29,16);
             Line(dc,"#DAAE75",2,Floor(.84,.665,14),Floor(.925,.665,14));
-            Plant(dc,.88,.864,0);
+            if(At(RoomSlot.Plantas)==0)Plant(dc,.88,.864,0);
 
             // Pendant and wall lighting.
             var lamp=Floor(.77,0,83);
             Line(dc,"#413628",1.5,new Point(lamp.X,lamp.Y-28),lamp);
-            Glow(dc,night?"#B5E7A15D":"#63F2C377",lamp.X,lamp.Y+26,61,63);
-            Shape(dc,"#85624C",new Point(lamp.X-8,lamp.Y-7),new Point(lamp.X+8,lamp.Y-7),new Point(lamp.X+13,lamp.Y+4),new Point(lamp.X-13,lamp.Y+4));
+            Glow(dc,Finish(RoomSlot.Luz,night?"#B5E7A15D":"#63F2C377",night?"#9CB3DC8C":"#57D7EB9F"),lamp.X,lamp.Y+26,61,63);
+            if(At(RoomSlot.Luz)==1)Dot(dc,"#426653",lamp.X,lamp.Y-1,15,7);
+            else Shape(dc,"#85624C",new Point(lamp.X-8,lamp.Y-7),new Point(lamp.X+8,lamp.Y-7),new Point(lamp.X+13,lamp.Y+4),new Point(lamp.X-13,lamp.Y+4));
             Panel(dc,"#FFE0A0",lamp.X-11,lamp.Y+3,22,3,2);
         }
         void Plant(DrawingContext dc,double x,double y,double z)
         {
-            Box(dc,x-.027,y-.027,.054,.054,z,10,"#CCA691","#645A70","#917982");
+            Box(dc,x-.027,y-.027,.054,.054,z,10,Finish(RoomSlot.Plantas,"#CCA691","#B9AB72"),"#645A70",Finish(RoomSlot.Plantas,"#917982","#727343"));
             var s=Floor(x,y,z+10);
             Line(dc,"#426F6A",2,s,new Point(s.X,s.Y-22));
             Shape(dc,"#3F826F",s,new Point(s.X-15,s.Y-12),new Point(s.X-17,s.Y-21),new Point(s.X-5,s.Y-17));

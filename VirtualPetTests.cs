@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -77,7 +77,7 @@ namespace BaliDesktop
                     "El ciclo local distingue mañana, tarde y noche",log);
                 var zones=Enum.GetValues(typeof(RoomZone)).Cast<RoomZone>().Where(z=>z!=RoomZone.Unknown).ToArray();
                 var obstacles=new[]{new Rect(.12,.56,.29,.31),new Rect(.43,.15,.30,.16),new Rect(.81,.48,.15,.23),
-                    new Rect(.60,.78,.15,.075),new Rect(.56,.345,.092,.09)};
+                    new Rect(.60,.78,.15,.075),new Rect(.56,.345,.092,.09),new Rect(.19,.057,.18,.08),new Rect(.79,.08,.13,.18)};
                 bool clear=true;
                 foreach(var from in zones)foreach(var to in zones.Where(z=>z!=from))
                 {
@@ -93,6 +93,7 @@ namespace BaliDesktop
                     clear&=path.Distance>0 && (path.At(path.Distance,out heading)-RoomRoute.Foot(to)).Length<.001;
                 }
                 Check(clear,"Las rutas de los pies conectan las zonas y evitan las huellas de los muebles",log);
+                WorldRules(log);
                 return 0;
             }
             catch(Exception error){log.WriteLine(error);return 1;}
@@ -123,17 +124,19 @@ namespace BaliDesktop
         {
             try
             {
-                if(now>47)throw new TimeoutException("Prueba de Bali Life.");
+                if(now>205)throw new TimeoutException("Prueba de Bali Life.");
                 if(petValidation=="--bali-life-restore")
                 {
                     var saved=life.PetProgress;
                     SmartResult(saved!=null && saved.Enabled && saved.Paused && saved.GamesWon==1 && saved.GameIndex==1 &&
                         saved.Sequence.Length>=3 && saved.Zone==RoomZone.Game && !PetPanelVisible,"Reinicio WPF conserva progreso, zona y partida parcial sin abrir ni reactivar juego");
+                    WorldRestoreCheck();
                     OpenPetLife();
                     SmartResult(PetPanelVisible && petActivity.Text.Contains("pausa") && roomPosition==RoomAnchor(RoomZone.Game),
                         "La habitación recupera la posición de la partida pausada");
                     Shutdown(smartFailed?1:0);return;
                 }
+                if(petTestStage>=60){WorldValidationTick(now);return;}
                 switch(petTestStage)
                 {
                     case 0:
@@ -218,8 +221,8 @@ namespace BaliDesktop
                         var score=life.PetProgress.Experience;
                         TogglePetLife(false);
                         SmartResult(!PetPanelVisible && life.PetProgress.Experience==score,"Desactivar oculta la vista y conserva el progreso");
-                        TogglePetLife(true);OpenPetLife();PetClickTest(petStartGame);
-                        PetSample(now);petTestStage++;break;
+                        TogglePetLife(true);OpenPetLife();
+                        BeginWorldValidation(now);break;
                     case 5:
                         if(petPreviewAt>=0)return;
                         PetClickTest(petSymbols[life.PetProgress.Sequence[0]]);

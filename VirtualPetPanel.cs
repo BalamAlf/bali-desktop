@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -77,6 +77,7 @@ namespace BaliDesktop
         void HidePetLife()
         {
             if(PetPanelVisible)petWindow.Hide();
+            ResetWorldPresentation();
             petPreviewAt=-1;
             roomTravelAt=roomLightAt=-1;foodMenuOpen=false;
         }
@@ -103,7 +104,8 @@ namespace BaliDesktop
         {
             petWindow=FloatingSurface(true);petWindow.Title="Bali Life";
             petWindow.Width=PetPanelWidth;petWindow.Height=petPanelHeight;
-            var body=new StackPanel{Margin=new Thickness(14,8,14,10)};
+            var layout=new StackPanel{Margin=new Thickness(14,8,14,10)};
+            var body=layout;
             var top=new DockPanel();body.Children.Add(top);
             var close=new StackPanel{Orientation=Orientation.Horizontal};DockPanel.SetDock(close,Dock.Right);top.Children.Add(close);
             PetIcon(close,"Cerrar Bali Life","M5,5 L15,15 M5,15 L15,5",HidePetLife);
@@ -112,6 +114,9 @@ namespace BaliDesktop
             var roomStatus=new DockPanel{Margin=new Thickness(1,0,1,7)};body.Children.Add(roomStatus);
             roomPeriod=PetText(roomStatus,"",12);roomPeriod.Width=55;roomPeriod.TextAlignment=TextAlignment.Right;DockPanel.SetDock(roomPeriod,Dock.Right);
             petActivity=PetText(roomStatus,"",13);
+            BuildWorldControls(body);
+            worldQuickControls=new StackPanel();body.Children.Add(worldQuickControls);
+            body=(StackPanel)worldQuickControls;
             var needs=new System.Windows.Controls.Primitives.UniformGrid{Columns=5,Margin=new Thickness(0,0,0,2)};
             body.Children.Add(needs);
             var labels=new[]{"Alimentación","Energía","Diversión","Descanso","Curiosidad"};
@@ -146,12 +151,12 @@ namespace BaliDesktop
             petGameHint=PetText(body,"");
             petScore=PetText(body,"",12);petScore.Margin=new Thickness(0,5,0,0);
             petSummary=PetText(body,"",11);
-            var scroll=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
-            scroll.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)]=CompactScrollbar;
-            petSurface=new Border{CornerRadius=new CornerRadius(18),BorderThickness=new Thickness(1),Child=scroll};
+            petScroll=new ScrollViewer{Content=layout,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+            petScroll.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)]=CompactScrollbar;
+            petSurface=new Border{CornerRadius=new CornerRadius(18),BorderThickness=new Thickness(1),Child=petScroll};
             petWindow.Content=petSurface;
             petWindow.Closing+=(s,e)=>{if(!closing){e.Cancel=true;HidePetLife();}};
-            petWindow.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){HidePetLife();e.Handled=true;}};
+            petWindow.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){if(worldDraft!=null)LeaveWorldEditor(false);else HidePetLife();e.Handled=true;}};
         }
         void StylePetLife()
         {
@@ -219,6 +224,8 @@ namespace BaliDesktop
         {
             if(!PetPanelVisible || life.PetProgress==null)return;
             var p=life.PetProgress;
+            UpdateWorldDesign();
+            worldQuickControls.Visibility=worldPage==WorldPage.Habitacion?Visibility.Visible:Visibility.Collapsed;
             var profile=life.Profile.Traits;
             string trait=profile.Curious>=profile.Social && profile.Curious>=profile.Calm?"curiosa":profile.Social>=profile.Calm?"sociable":"serena";
             petSummary.Text=(settings.Memory.Mood>=.68?"Buen ánimo":"En calma")+" · Personalidad "+trait+
@@ -240,7 +247,8 @@ namespace BaliDesktop
             petScore.Text=p.Contacts+(p.Contacts==1?" interacción":" interacciones")+" · "+
                 p.GamesWon+(p.GamesWon==1?" partida completa":" partidas completas")+" · Mejor secuencia "+p.BestSequence;
             petScore.Visibility=playing || petGameNote!=null?Visibility.Visible:Visibility.Collapsed;
-            int height=playing?622:foodMenuOpen && active || petGameNote!=null?580:536;
+            int height=worldPage==WorldPage.Personalizacion?768:worldPage!=WorldPage.Habitacion?690:
+                playing?660:foodMenuOpen && active || petGameNote!=null?625:585;
             if(petPanelHeight!=height)
             {
                 petPanelHeight=height;petWindow.Height=height;

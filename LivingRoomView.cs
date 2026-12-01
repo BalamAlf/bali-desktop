@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -13,7 +13,7 @@ namespace BaliDesktop
         Face roomFace;
         RoomRobot roomRobot;
         Ellipse roomShadow;
-        Button roomPet;
+        Button roomPet,roomGarden,roomShelfPlants;
         Canvas roomCanvas;
         TextBlock roomPeriod;
         RoomZone roomDestination;
@@ -34,6 +34,10 @@ namespace BaliDesktop
             RoomSpot("Estación de alimentación y recarga",337,236,76,60,OpenRoomFood);
             RoomSpot("Zona de juegos · memoria visual",214,253,111,61,BeginPetGame);
             RoomSpot("Ventana · observar",111,69,123,100,()=>DoPetAction(PetActivity.ObservarVentana,Expression.Curiosidad));
+
+            RoomSpot("Estantería · ordenar",327,114,68,59,()=>DoPetAction(PetActivity.Ordenar,Expression.Curiosidad));
+            roomGarden=RoomSpot("Plantas · cuidar",468,145,58,56,()=>DoPetAction(PetActivity.CuidarPlanta,Expression.Curiosidad));
+            roomShelfPlants=RoomSpot("Helechos · cuidar",338,60,66,51,()=>DoPetAction(PetActivity.CuidarPlanta,Expression.Curiosidad));
             var shadowBrush=new RadialGradientBrush(Color.FromArgb(125,5,12,22),Color.FromArgb(0,5,12,22));
             shadowBrush.Freeze();
             roomShadow=new Ellipse{Width=56,Height=18,Fill=shadowBrush,IsHitTestVisible=false};
@@ -100,7 +104,7 @@ namespace BaliDesktop
             if(now>=nextRoomClock)
             {
                 nextRoomClock=now+15;
-                SetRoomLighting(LivingRoomArt.AtHour(DateTime.Now.Hour),now);
+                if(!decorLight.HasValue)SetRoomLighting(LivingRoomArt.AtHour(DateTime.Now.Hour),now);
             }
             if(roomLightAt>=0)
             {
@@ -137,7 +141,7 @@ namespace BaliDesktop
             double progress=settings.Experience.ReduceMotion?1:EaseRoom(Math.Min(1,Math.Max(0,(now-roomPoseAt)/.32)));
             roomShadow.Opacity=roomStance==RoomStance.Sleep?1-progress*.85:1;
             roomFace.SpeechMouth=face.SpeechMouth;
-            roomRobot.Animate(roomStance,progress,distance,roomStance==RoomStance.Sit?.85:roomHeading,now,settings.Experience.ReduceMotion);
+            roomRobot.Animate(roomStance,progress,distance,roomStance==RoomStance.Sit || roomStance==RoomStance.Draw?.85:roomHeading,now,settings.Experience.ReduceMotion);
         }
 
         static double EaseRoom(double t){return t*t*(3-2*t);}
@@ -153,6 +157,12 @@ namespace BaliDesktop
                 case PetActivity.Cariño:return RoomStance.Affection;
                 case PetActivity.Recargar:return RoomStance.Charge;
                 case PetActivity.Despertar:return RoomStance.Wake;
+                case PetActivity.Leer:return RoomStance.Read;
+                case PetActivity.Dibujar:return RoomStance.Draw;
+                case PetActivity.EscucharMusica:return RoomStance.Listen;
+                case PetActivity.Pelota:return RoomStance.Ball;
+                case PetActivity.CuidarPlanta:return RoomStance.Water;
+                case PetActivity.Ordenar:return RoomStance.Sort;
                 default:return RoomStance.Stand;
             }
         }
@@ -170,6 +180,12 @@ namespace BaliDesktop
                 case PetActivity.Recargar:return "Recargando energía virtual";
                 case PetActivity.Computadora:return "Usando la computadora virtual";
                 case PetActivity.ObservarVentana:return "Mirando por la ventana";
+                case PetActivity.Leer:return "Leyendo un libro";
+                case PetActivity.Dibujar:return "Dibujando en el escritorio";
+                case PetActivity.EscucharMusica:return "Escuchando su radio virtual";
+                case PetActivity.Pelota:return "Jugando con su pelota";
+                case PetActivity.CuidarPlanta:return "Cuidando las plantas";
+                case PetActivity.Ordenar:return "Ordenando el taller";
                 default:return "Descansando en la sala";
             }
         }

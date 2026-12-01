@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -9,6 +9,7 @@ namespace BaliDesktop
     {
         static readonly Point Junction=new Point(.455,.455);
         static readonly Point South=new Point(.475,.92);
+        static readonly Point GardenAisle=new Point(.745,.455);
         readonly Point[] screen;
         public readonly double Distance;
 
@@ -26,6 +27,8 @@ namespace BaliDesktop
                 case RoomZone.Station:return new Point(.76,.60);
                 case RoomZone.Game:return new Point(.55,.72);
                 case RoomZone.Window:return new Point(.17,.46);
+                case RoomZone.Garden:return new Point(.755,.31);
+                case RoomZone.Shelf:return new Point(.27,.22);
                 case RoomZone.Explore:return new Point(.77,.92);
                 default:return Junction;
             }
@@ -34,8 +37,10 @@ namespace BaliDesktop
         {
             yield return Tile(from);
             if(from==RoomZone.Explore)yield return South;
+            if(from==RoomZone.Garden)yield return GardenAisle;
             yield return Junction;
             if(to==RoomZone.Explore)yield return South;
+            if(to==RoomZone.Garden)yield return GardenAisle;
             yield return Tile(to);
         }
         public RoomRoute(RoomZone from,RoomZone to)
