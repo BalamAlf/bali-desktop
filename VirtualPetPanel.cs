@@ -106,17 +106,21 @@ namespace BaliDesktop
             petWindow.Width=PetPanelWidth;petWindow.Height=petPanelHeight;
             var layout=new StackPanel{Margin=new Thickness(14,8,14,10)};
             var body=layout;
-            var top=new DockPanel();body.Children.Add(top);
+            var stage=new Grid();body.Children.Add(stage);stage.Children.Add(CreateLivingRoom());
+            var top=new DockPanel{VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(9,3,6,0)};stage.Children.Add(top);
             var close=new StackPanel{Orientation=Orientation.Horizontal};DockPanel.SetDock(close,Dock.Right);top.Children.Add(close);
             PetIcon(close,"Cerrar Bali Life","M5,5 L15,15 M5,15 L15,5",HidePetLife);
             PetText(top,"Bali Life",18).FontWeight=FontWeights.SemiBold;
-            body.Children.Add(CreateLivingRoom());
+
             var roomStatus=new DockPanel{Margin=new Thickness(1,0,1,7)};body.Children.Add(roomStatus);
             roomPeriod=PetText(roomStatus,"",12);roomPeriod.Width=55;roomPeriod.TextAlignment=TextAlignment.Right;DockPanel.SetDock(roomPeriod,Dock.Right);
             petActivity=PetText(roomStatus,"",13);
             BuildWorldControls(body);
             worldQuickControls=new StackPanel();body.Children.Add(worldQuickControls);
             body=(StackPanel)worldQuickControls;
+            var details=WorldRow(body);
+            PetControl(details,"Estado y aficiones",()=>OpenWorldPage(WorldPage.Estado));
+            PetControl(details,"Diario",()=>OpenWorldPage(WorldPage.Diario));
             var needs=new System.Windows.Controls.Primitives.UniformGrid{Columns=5,Margin=new Thickness(0,0,0,2)};
             body.Children.Add(needs);
             var labels=new[]{"Alimentación","Energía","Diversión","Descanso","Curiosidad"};
@@ -225,7 +229,7 @@ namespace BaliDesktop
             if(!PetPanelVisible || life.PetProgress==null)return;
             var p=life.PetProgress;
             UpdateWorldDesign();
-            worldQuickControls.Visibility=worldPage==WorldPage.Habitacion?Visibility.Visible:Visibility.Collapsed;
+            worldQuickControls.Visibility=worldPage==WorldPage.Habitacion && (careOpen || foodMenuOpen || p.Sequence!=null)?Visibility.Visible:Visibility.Collapsed;
             var profile=life.Profile.Traits;
             string trait=profile.Curious>=profile.Social && profile.Curious>=profile.Calm?"curiosa":profile.Social>=profile.Calm?"sociable":"serena";
             petSummary.Text=(settings.Memory.Mood>=.68?"Buen ánimo":"En calma")+" · Personalidad "+trait+
@@ -248,7 +252,7 @@ namespace BaliDesktop
                 p.GamesWon+(p.GamesWon==1?" partida completa":" partidas completas")+" · Mejor secuencia "+p.BestSequence;
             petScore.Visibility=playing || petGameNote!=null?Visibility.Visible:Visibility.Collapsed;
             int height=worldPage==WorldPage.Personalizacion?768:worldPage!=WorldPage.Habitacion?690:
-                playing?660:foodMenuOpen && active || petGameNote!=null?625:585;
+                playing?700:careOpen || foodMenuOpen?650:445;
             if(petPanelHeight!=height)
             {
                 petPanelHeight=height;petWindow.Height=height;

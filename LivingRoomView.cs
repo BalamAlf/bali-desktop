@@ -12,6 +12,7 @@ namespace BaliDesktop
         LivingRoomArt roomArt;
         Face roomFace;
         RoomRobot roomRobot;
+        Rectangle terminalCursor;
         Ellipse roomShadow;
         Button roomPet,roomGarden,roomShelfPlants;
         Canvas roomCanvas;
@@ -29,6 +30,9 @@ namespace BaliDesktop
             roomCanvas=new Canvas{Width=LivingRoomArt.SceneWidth,Height=LivingRoomArt.SceneHeight,ClipToBounds=true};
             roomArt=new LivingRoomArt{Width=LivingRoomArt.SceneWidth,Height=LivingRoomArt.SceneHeight,IsHitTestVisible=false};
             roomCanvas.Children.Add(roomArt);
+            var crt=LivingRoomArt.Floor(.54,.249,43);
+            terminalCursor=new Rectangle{Width=5,Height=1.6,Fill=Brushes.DarkSlateGray,IsHitTestVisible=false};
+            Canvas.SetLeft(terminalCursor,crt.X);Canvas.SetTop(terminalCursor,crt.Y);roomCanvas.Children.Add(terminalCursor);
             RoomSpot("Cama · descansar",106,172,140,78,()=>DoPetAction(PetActivity.Dormir,Expression.Sueño));
             RoomSpot("Computadora virtual",365,123,124,74,()=>DoPetAction(PetActivity.Computadora,Expression.Curiosidad));
             RoomSpot("Estación de alimentación y recarga",337,236,76,60,OpenRoomFood);
@@ -100,6 +104,8 @@ namespace BaliDesktop
         void TickLivingRoom(double now)
         {
             if(now<nextRoomFrame)return;
+            if(petValidation!=null)measuredRoomUpdates++;
+            terminalCursor.Opacity=settings.Experience.ReduceMotion || ((int)(now*1.4)%2)==0?1:0;
             nextRoomFrame=now+(roomLightAt>=0 || roomTravelAt>=0?.045:.085);
             if(now>=nextRoomClock)
             {

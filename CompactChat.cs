@@ -522,8 +522,19 @@ namespace BaliDesktop
             add(menu,settings.Voice?"Silenciar respuestas de texto":"Activar voz para texto en el panel principal",()=>{settings.Voice=!settings.Voice;
                 if(!settings.Voice)settings.Experience.CompactResponse=0;Save();});
             add(menu,"Ocultar temporalmente",HidePet);
-            add(menu,"Configuración",()=>OpenPanel(1));
+            add(menu,"Configuración",()=>OpenPanel(SettingsTab));
             add(menu,"Salir",()=>{Save();Shutdown();});
+            var original=menu.Items.OfType<MenuItem>().ToArray();
+            menu.Items.Clear();
+            foreach(var title in Sections)
+            {
+                if(title=="Bali Life"){add(menu,title,OpenWorldDestination);continue;}
+                var group=new MenuItem{Header=title,MinHeight=36,Icon=new TextBlock{Text=SectionIcon(title),FontFamily=new FontFamily("Segoe MDL2 Assets")}};menu.Items.Add(group);
+                if(title=="Mi día")add(group,"Agenda",()=>OpenPanel(AgendaTab));
+                if(title=="Memoria")add(group,"Conocimiento",()=>OpenPanel(AgendaTab+3));
+                if(title=="Asistente")add(group,"Herramientas y automatizaciones",()=>OpenPanel(WorkflowTab));
+                foreach(var item in original.Where(x=>MenuSection((string)x.Header)==title))group.Items.Add(item);
+            }
             menu.Closed+=(s,e)=>{if(revealActions!=null)ScheduleFloatingActions();};
             menu.IsOpen=true;
         }

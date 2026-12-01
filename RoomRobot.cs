@@ -60,7 +60,7 @@ namespace BaliDesktop
             Head=new Face(expressions,style){Width=68,Height=68,Options=options,IsHitTestVisible=false,RenderTransform=visor};
             Children.Add(Head);
             eyewear=new RobotEyewear(this){Visibility=Visibility.Collapsed};Children.Add(eyewear);
-            var pose=new TransformGroup();pose.Children.Add(lie);pose.Children.Add(shift);RenderTransform=pose;
+            var pose=new TransformGroup();pose.Children.Add(lie);pose.Children.Add(shift);pose.Children.Add(new ScaleTransform(.84,.84,52,FootY));RenderTransform=pose;
         }
         public RoomStance Stance {get{return stance;}}
         public double Gait {get{return stride;}}
@@ -70,7 +70,7 @@ namespace BaliDesktop
         public void Animate(RoomStance next,double progress,double travel,double facing,double elapsed,bool reduced)
         {
             if(stance!=next){previousLay=lay;previousSeat=seat;}
-            stance=next;time=reduced?0:elapsed;heading=facing;
+            stance=next;time=reduced?0:elapsed;heading=reduced?facing:heading+(facing-heading)*.45;
             stride=next==RoomStance.Walk && !reduced?Math.Sin(travel*.19):0;
             lay=previousLay+((next==RoomStance.Sleep?1:0)-previousLay)*progress;
             seat=previousSeat+((next==RoomStance.Sit || next==RoomStance.Play || next==RoomStance.Charge || next==RoomStance.Read ||
@@ -170,7 +170,7 @@ namespace BaliDesktop
             var upper=new Point(hip.X+side*13,hip.Y);
             double phase=stride*side;
             var knee=new Point(upper.X+side*2+phase*7+seat*(side*4+heading*13),upper.Y+8-seat*13);
-            var foot=new Point(upper.X+side*4+phase*12+seat*(side*4+heading*15),FootY-7-Math.Max(0,phase)*8-seat*2);
+            var foot=new Point(upper.X+side*4+phase*7+seat*(side*4+heading*15),FootY-7-Math.Max(0,phase)*8-seat*2);
             Segment(dc,upper,knee);Circle(dc,Joint,knee,5.2);Circle(dc,Edge,knee,2.5);Segment(dc,knee,foot);
             Round(dc,Rubber,foot.X-10,foot.Y-1,21,8,3);Round(dc,PlateShade,foot.X-8,foot.Y-3,17,5,2);
             Round(dc,Edge,foot.X-7,foot.Y+2,15,1.4,.6);

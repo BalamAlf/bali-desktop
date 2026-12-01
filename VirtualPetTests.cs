@@ -116,7 +116,8 @@ namespace BaliDesktop
                     label,now-petTestAt,100*(CurrentCpuTime()-petTestCpu)/(now-petTestAt)/Environment.ProcessorCount,
                     p.WorkingSet64/1048576d,p.PrivateMemorySize64/1048576d));
         }
-        void PetSample(double now){petTestAt=now;petTestCpu=CurrentCpuTime();}
+        int measuredRoomUpdates;
+        void PetSample(double now){measuredRoomUpdates=0;petTestAt=now;petTestCpu=CurrentCpuTime();}
         static void PetClickTest(Button button){button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
         Button PetTestButton(Panel row,string label)
         {return row.Children.OfType<Button>().Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)==label);}
@@ -156,7 +157,9 @@ namespace BaliDesktop
                     case 2:
                         if(now-petTestAt<SampleFor)return;
                         PetMeasure("Modo activado, panel cerrado",now);
-                        OpenPetLife();
+                        var opening=Stopwatch.StartNew();
+                        OpenPetLife();petWindow.UpdateLayout();
+                        WriteResult("Apertura hasta layout (ms): "+opening.ElapsedMilliseconds);
                         SetRoomLighting(RoomLight.Morning,now,true);nextRoomClock=now+90;
                         SmartResult(petWindow.WindowStyle==WindowStyle.None && panel==null && petBars.Length==5 &&
                             roomArt.IsVisible && roomFace.IsVisible && roomRobot.IsVisible && roomRobot.Stance==RoomStance.Stand,
@@ -180,6 +183,7 @@ namespace BaliDesktop
                         {Capture(petWindow,"bali-caminando.png");capturedWalking=true;}
                         if(now-petTestAt<1.65)return;
                         PetMeasure("Habitación visible con movimiento",now);
+                        WriteResult(String.Format("Actualizaciones de habitación durante movimiento: {0:0.0}/s",measuredRoomUpdates/(now-petTestAt)));
                         SmartResult(testAnimationFrames>5,"El rostro de Bali anima una mordida mientras la voz está inactiva");
                         SmartResult(capturedWalking && witnessedTravel && roomPosition==RoomAnchor(RoomZone.Station),
                             "La marcha articula el cuerpo durante la ruta y llega a la estación");

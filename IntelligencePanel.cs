@@ -106,7 +106,7 @@ namespace BaliDesktop
             Heading(page,"Consumo");
             page.Children.Add(Label("El presupuesto usa una estimación a tarifa pico. El cargo real y las solicitudes hechas fuera de Bali dependen de tu cuenta de DeepSeek."));
             Range(page,"Peticiones diarias",0,100,options.Daily,n=>options.Daily=(int)n,n=>n.ToString("0"));
-            Range(page,"Tokens máximos de salida",16,1024,options.Output,n=>options.Output=(int)n,n=>n.ToString("0"));
+            Range(page,"Longitud de respuesta · máximo de tokens",16,1024,options.Output,n=>options.Output=(int)n,n=>n.ToString("0"));
             Range(page,"Presupuesto de contexto UTF-8",1024,12000,options.Context,n=>options.Context=(int)n,n=>n.ToString("0")+" bytes");
             var budget=new TextBox { Text=options.Monthly.ToString(CultureInfo.CurrentCulture),Width=125,HorizontalAlignment=HorizontalAlignment.Left };
             page.Children.Add(Label("Presupuesto mensual estimado en dólares, de 0 a 50"));

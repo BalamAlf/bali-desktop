@@ -164,7 +164,13 @@ namespace BaliDesktop
                     settings.Experience.Theme=2;OpenPanel(HomeTab);experiencePhase++;break;
                 case 1:
                     Capture(panel,"inicio-oscuro.png");
-                    ExperienceResult(panel.IsVisible && tabs.SelectedIndex==HomeTab && Sections.Length==9,"Panel WPF con nueve secciones y página Inicio");
+                    ExperienceResult(panel.IsVisible && tabs.SelectedIndex==HomeTab && Sections.Length==6,"Panel WPF con seis destinos y resumen del día");
+                    OpenPanel(SettingsTab);Capture(panel,"ajustes.png");
+                    var settingsView=(ScrollViewer)((TabItem)tabs.Items[SettingsTab]).Content;
+                    var search=Descendants(settingsView).OfType<TextBox>().First();search.Text="micrófono";
+                    Capture(panel,"buscar-microfono.png");
+                    var result=Descendants(settingsView).OfType<Button>().First(b=>(string)b.Content=="Micrófono y reconocimiento");
+                    PetClickTest(result);ExperienceResult(tabs.SelectedIndex==3,"El buscador abre el ajuste de micrófono");
                     OpenPanel(ConnectionsTab);Capture(panel,"conexiones.png");
                     ExperienceResult(tabs.SelectedIndex==ConnectionsTab,"Navegación a Conexiones de lectura");
                     panel.Close();settings.Experience.Theme=1;OpenPanel(HomeTab);experiencePhase++;break;

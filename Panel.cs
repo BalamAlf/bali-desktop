@@ -63,6 +63,7 @@ namespace BaliDesktop
             var dashboard=Page("Inicio");
             var connections=Page("Conexiones");
             Dashboard(dashboard);
+            SettingsDirectory(Page("Ajustes"));
             bool connectionsBuilt=false;
             InstallNavigation(root);
             Action workflowRefresh=null;

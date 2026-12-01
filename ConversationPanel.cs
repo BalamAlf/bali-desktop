@@ -243,7 +243,7 @@ namespace BaliDesktop
             bool success=false;
             try
             {
-                await Task.Run(()=>chatService.Query(key,snapshot,context,diagnostic,chunk=>
+                bool truncated=await Task.Run(()=>chatService.Query(key,snapshot,context,diagnostic,chunk=>
                 {
                     lock(streamBuffer) { collected.Append(chunk); if(!diagnostic && proposal==null) streamBuffer.Append(chunk); }
                 },owned.Token));
@@ -251,6 +251,8 @@ namespace BaliDesktop
                 connection="DeepSeek respondió";
                 contextLabels=String.Join(", ",context.Categories);
                 string answer=collected.ToString().Trim();
+                if(truncated && proposal!=null)throw new ConversationError("La propuesta alcanzó la longitud máxima y quedó incompleta.");
+                if(truncated && !diagnostic)answer+="\n\n[Respuesta parcial: se alcanzó la longitud máxima configurada.]";
                 if(diagnostic)
                 {
                     if(owned.IsCancellationRequested || panel!=originalPanel || !settings.Intelligence.Enabled) return;

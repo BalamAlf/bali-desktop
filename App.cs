@@ -415,25 +415,19 @@ namespace BaliDesktop
             tray.DoubleClick += (s,e)=>OpenPanel();
         }
         static void AddTray(Forms.ContextMenuStrip menu,string caption,Action action) { menu.Items.Add(caption,null,(s,e)=>action()); }
-        static void OrganizeTray(Forms.ContextMenuStrip menu)
+        void OrganizeTray(Forms.ContextMenuStrip menu)
         {
             var original=menu.Items.OfType<Forms.ToolStripMenuItem>().ToArray();
             menu.Items.Clear();
-            Func<string,Forms.ToolStripMenuItem> find=label=>original.First(x=>x.Text==label);
-            foreach(var caption in new[]{"Hablar con Bali / cancelar turno","Escribir a Bali","Abrir panel principal","Agenda","Automatizaciones"})
-                menu.Items.Add(find(caption));
-            foreach(var group in new[]{"Modo","Escritorio","Más opciones"})
+            foreach(string title in Sections)
             {
-                var branch=new Forms.ToolStripMenuItem(group);menu.Items.Add(branch);
-                foreach(var item in original.Where(x=>x.Owner==null && x.Text!="Salir"))
-                {
-                    bool mode=item.Text.StartsWith("Modo ",StringComparison.Ordinal);
-                    bool desktop=new[]{"Sistema","Visión","Leer ventana actual","Control de escritorio","Detener control o dictado"}.Contains(item.Text);
-                    if(group=="Modo" && mode || group=="Escritorio" && desktop || group=="Más opciones" && !mode && !desktop)
-                        branch.DropDownItems.Add(item);
-                }
+                var section=new Forms.ToolStripMenuItem(title);
+                menu.Items.Add(section);
+                if(title=="Bali Life"){section.Click+=(s,e)=>OpenWorldDestination();continue;}
+                if(title=="Memoria")section.DropDownItems.Add("Conocimiento",null,(s,e)=>OpenPanel(AgendaTab+3));
+                if(title=="Ajustes")section.DropDownItems.Add("Todos los ajustes",null,(s,e)=>OpenPanel(SettingsTab));
+                foreach(var item in original.Where(x=>MenuSection(x.Text)==title))section.DropDownItems.Add(item);
             }
-            menu.Items.Add(find("Salir"));
         }
         protected override void OnExit(ExitEventArgs e)
         {

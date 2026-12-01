@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,11 +11,11 @@ namespace BaliDesktop
     sealed partial class BaliApp
     {
         const int WorkflowTab=ComputerTab+1, HomeTab=WorkflowTab+1, ConnectionsTab=HomeTab+1;
-        static readonly string[] Sections={"Inicio","Conversar","Agenda","Automatizar","Conocimiento","Escritorio","Conexiones","Apariencia","Ajustes"};
+        const int SettingsTab=ConnectionsTab+1;
+        static readonly string[] Sections={"Conversar","Mi día","Asistente","Memoria","Bali Life","Ajustes"};
         static readonly int[][] Destinations={
-            new[]{HomeTab},new[]{0},new[]{AgendaTab},new[]{WorkflowTab,AgentsTab,AgendaTab+4},
-            new[]{AgendaTab+3,AgendaTab+2},new[]{AgendaTab+1,AgendaTab+5,VisionTab,ComputerTab},
-            new[]{ConnectionsTab},new[]{AppearanceTab},new[]{1,3,IntelligenceTab,2,LifeTab,LipTab,DiagnosticTab}};
+            new[]{0},new[]{HomeTab,AgendaTab},new[]{WorkflowTab,AgendaTab+4,AgendaTab+1,AgendaTab+5,VisionTab,ComputerTab},
+            new[]{AgendaTab+3,AgendaTab+2},new int[0],new[]{SettingsTab,1,AppearanceTab,3,IntelligenceTab,2,LifeTab,ConnectionsTab,LipTab,DiagnosticTab,AgentsTab}};
         bool LightTheme
         {
             get
@@ -84,7 +84,8 @@ namespace BaliDesktop
                 synchronizing=true;
                 int group=NavigationSection(tabs.SelectedIndex);
                 navigation.SelectedIndex=group;heading.Text=Sections[group];subnav.Children.Clear();
-                if(Destinations[group].Length>1)
+                if(group==5 && tabs.SelectedIndex!=SettingsTab)ActionButton(subnav,"‹ Todos los ajustes",()=>tabs.SelectedIndex=SettingsTab);
+                else if(group!=5 && Destinations[group].Length>1)
                     foreach(int index in Destinations[group])
                     {
                         var item=(TabItem)tabs.Items[index];int destinationIndex=index;
@@ -94,7 +95,9 @@ namespace BaliDesktop
                 synchronizing=false;
             };
             tabs.SelectionChanged+=(s,e)=>{if(e.Source==tabs)refresh();};
-            navigation.SelectionChanged+=(s,e)=>{if(!synchronizing && navigation.SelectedIndex>=0)tabs.SelectedIndex=Destinations[navigation.SelectedIndex][0];};
+            navigation.SelectionChanged+=(s,e)=>{if(synchronizing || navigation.SelectedIndex<0)return;
+                if(navigation.SelectedIndex==4){OpenWorldDestination();refresh();return;}
+                tabs.SelectedIndex=Destinations[navigation.SelectedIndex][0];};
             refresh();
         }
         void Dashboard(Panel page)

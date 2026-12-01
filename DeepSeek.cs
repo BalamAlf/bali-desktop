@@ -114,6 +114,7 @@ namespace BaliDesktop
     sealed class ProviderUsage
     {
         public int? Input, Output, Hit, Miss, Reasoning, Total;
+        public bool Truncated;
     }
     interface IStreamingConversationProvider
     {
@@ -237,6 +238,7 @@ namespace BaliDesktop
             var json=new JavaScriptSerializer { MaxJsonLength=262144,RecursionLimit=32 };
             var eventData=new StringBuilder();
             ProviderUsage final=null;
+            bool limited=false;
             int read=0, visible=0;
             using(var reader=new StreamReader(stream,Encoding.UTF8,false,4096,true))
             {
@@ -256,7 +258,11 @@ namespace BaliDesktop
                     }
                     if(line.Length!=0 || eventData.Length==0) continue;
                     string data=eventData.ToString(); eventData.Clear();
-                    if(data=="[DONE]") return final;
+                    if(data=="[DONE]")
+                    {
+                        if(limited){if(final==null)final=new ProviderUsage();final.Truncated=true;}
+                        return final;
+                    }
                     IDictionary<string,object> node;
                     try { node=json.DeserializeObject(data) as IDictionary<string,object>; }
                     catch(Exception) { throw new ConversationError("Flujo de DeepSeek no válido."); }
@@ -275,7 +281,9 @@ namespace BaliDesktop
                     if(!node.TryGetValue("choices",out value)) continue;
                     var choices=value as object[];
                     if(choices==null || choices.Length==0) continue;
-                    var delta=Child(choices[0] as IDictionary<string,object>,"delta");
+                    var choice=choices[0] as IDictionary<string,object>;
+                    if(choice!=null && choice.TryGetValue("finish_reason",out value) && value as string=="length")limited=true;
+                    var delta=Child(choice,"delta");
                     if(delta==null || !delta.TryGetValue("content",out value)) continue;
                     var text=value as string;
                     if(String.IsNullOrEmpty(text) || visible>=6000) continue;
@@ -296,7 +304,7 @@ namespace BaliDesktop
         int active;
         public ConversationService(UsageLedger ledger,IStreamingConversationProvider provider)
         { this.ledger=ledger; this.provider=provider; }
-        public async Task Query(string key,IntelligenceSettings settings,ChatContext context,bool diagnostic,
+        public async Task<bool> Query(string key,IntelligenceSettings settings,ChatContext context,bool diagnostic,
             Action<string> chunk,CancellationToken cancel)
         {
             if(!settings.Enabled || String.IsNullOrEmpty(key)) throw new ConversationError("DeepSeek está desactivado o falta la credencial.");
@@ -315,7 +323,8 @@ namespace BaliDesktop
                     try
                     {
                         seen=await provider.StreamAsync(key,settings,context.Messages,chunk,report=>seen=report,limit.Token)??seen;
-                        row.Status="Completada";
+                        row.Status=seen!=null && seen.Truncated?"Parcial · límite de salida":"Completada";
+                        return seen!=null && seen.Truncated;
                     }
                     catch(Exception)
                     {

@@ -143,6 +143,8 @@ namespace BaliDesktop
             }
             Shape(dc,Finish(RoomSlot.Ambiente,night?"#454537":"#737460",night?"#343E2E":"#68764B"),Floor(0,0),Floor(0,1),Floor(0,1,110),Floor(0,0,110));
             Shape(dc,Finish(RoomSlot.Ambiente,night?"#594B38":"#968065",night?"#4B5236":"#8D9166"),Floor(0,0),Floor(1,0),Floor(1,0,110),Floor(0,0,110));
+            dc.DrawImage(RetroRoom.Shell(night,Finish(RoomSlot.Ambiente,night?"#535948":"#82907B","#778662"),
+                Finish(RoomSlot.Ambiente,night?"#655443":"#A79278","#909674")),new Rect(0,0,SceneWidth,SceneHeight));
             WindowQuad(dc,"#341F1D",0,1,14,1);
             RightWall(dc,"#513427",0,1,15,1);
             Line(dc,"#B78358",2,Floor(0,1,14),Floor(0,0,14));
@@ -160,6 +162,13 @@ namespace BaliDesktop
                 var a=Floor(0,.22+i*.06,40+((i*7)%17));
                 Shape(dc,night?"#2C393D":"#66786B",a,new Point(a.X-11,a.Y+4),new Point(a.X-11,a.Y+13),new Point(a.X,a.Y+9));
                 if(night){var b=Floor(0,.24+i*.06,64+((i*11)%24));Dot(dc,"#B3D1DD",b.X,b.Y,1,1);}
+            }
+            for(int tower=0;tower<12;tower++)
+            {
+                double t=.215+tower*.046;int top=47+tower*11%22;
+                WindowQuad(dc,night?"#253543":"#6F7977",t,.038,top,39);
+                for(int floor=42;floor<top-2;floor+=4)
+                    WindowQuad(dc,night?"#E2AE70":"#BCC4A4",t+.009,.009,floor+1.6,floor);
             }
             Line(dc,"#403A2B",4,Floor(0,.48,92),Floor(0,.48,38));
             Line(dc,"#42382B",3,Floor(0,.21,62),Floor(0,.78,62));
@@ -224,6 +233,20 @@ namespace BaliDesktop
             Box(dc,.16,.637,.105,.062,22,5,"#D6C097","#8C7B60","#A89070");
             Box(dc,.30,.637,.07,.062,22,5,"#C0AE84","#877255","#A89070");
 
+            // Stitched quilt drapes across the near edge. Brass bedposts anchor the frame.
+            for(int stitch=0;stitch<13;stitch++)
+            {
+                double x=.148+stitch*.019;
+                Box(dc,x,.831,.014,.008,15,8,Finish(RoomSlot.Cama,"#B6755F","#7B9D83"),
+                    Finish(RoomSlot.Cama,"#875043","#4D7062"),"#624A3D");
+            }
+            foreach(double x in new[]{.126,.398})foreach(double y in new[]{.568,.848})
+            {
+                Box(dc,x,y,.015,.015,0,y<.6?37:17,"#C49A6B","#634336","#846043");
+                var cap=Floor(x+.007,y+.007,y<.6?38:18);
+                Dot(dc,"#D2AA74",cap.X,cap.Y,3,2);
+            }
+
             // PC, keyboard and chair.
             var deskShade=Floor(.58,.24);
             Glow(dc,"#88101828",deskShade.X,deskShade.Y+12,67,30);
@@ -252,6 +275,13 @@ namespace BaliDesktop
             Box(dc,.56,.345,.092,.09,0,13,"#98524C","#453A31","#695049");
             Box(dc,.56,.413,.092,.022,12,11,"#9B6153","#49392F","#744D42");
 
+            // CRT vents and labelled drawers, kept in the same footprint as the desk.
+            for(int vent=0;vent<6;vent++)Line(dc,"#524638",1.3,Floor(.653,.171+vent*.011,52),Floor(.653,.171+vent*.011,45));
+            for(int drawer=0;drawer<2;drawer++)
+            {
+                Box(dc,.668,.219,.052,.078,4+drawer*10,8,"#997451","#583D31","#765642");
+                Line(dc,"#D6B783",1.6,Floor(.678,.298,9+drawer*10),Floor(.708,.298,9+drawer*10));
+            }
             // Rug, controller, and feeding and charging dock.
             Slab(dc,"#44392F",.49,.53,.32,.39);
             Slab(dc,Finish(RoomSlot.Alfombra,night?"#3F6052":"#537361",night?"#683B42":"#8D5156"),.51,.55,.28,.35,1);
@@ -296,6 +326,16 @@ namespace BaliDesktop
         {
             Box(dc,x-.027,y-.027,.054,.054,z,10,Finish(RoomSlot.Plantas,"#CCA691","#B9AB72"),"#645A70",Finish(RoomSlot.Plantas,"#917982","#727343"));
             var s=Floor(x,y,z+10);
+            for(int leaf=0;leaf<7;leaf++)
+            {
+                double dx=(leaf-3)*3.4,dy=9+((leaf*7)%11);
+                Line(dc,"#527B59",1.4,s,new Point(s.X+dx,s.Y-dy));
+                for(int k=1;k<4;k++)
+                {
+                    double px=s.X+dx*k/4,py=s.Y-dy*k/4;
+                    Panel(dc,k%2==0?"#86AA78":"#5D9073",px-3,py-2,5,2);
+                }
+            }
             Line(dc,"#426F6A",2,s,new Point(s.X,s.Y-22));
             Shape(dc,"#3F826F",s,new Point(s.X-15,s.Y-12),new Point(s.X-17,s.Y-21),new Point(s.X-5,s.Y-17));
             Shape(dc,"#78A58B",s,new Point(s.X+9,s.Y-21),new Point(s.X+17,s.Y-24),new Point(s.X+9,s.Y-12));

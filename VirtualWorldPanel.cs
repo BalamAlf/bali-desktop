@@ -10,7 +10,7 @@ namespace BaliDesktop
     sealed partial class BaliApp
     {
         enum WorldPage { Habitacion, Inventario, Personalizacion, Decoracion, Diario, Estado }
-        static readonly string[] WorldPages={"Habitación","Inventario","Personalización","Decoración","Diario","Estado"};
+        static readonly string[] WorldPages={"Cuidados","Inventario","Personalización","Decoración","Diario","Estado"};
         static readonly string[] DecorLabels={"Cama","Escritorio","Alfombra","Plantas","Lámpara","Cuadro","Estantería","Recarga","Ambiente"};
         static readonly string[] GearLabels={"Cabeza","Rostro","Espalda","Pecho","Muñeca"};
         StackPanel worldPanel;
@@ -26,6 +26,7 @@ namespace BaliDesktop
         ScrollViewer petScroll;
         FrameworkElement worldQuickControls;
 
+        bool careOpen;
         void BuildWorldControls(Panel body)
         {
             var nav=new WrapPanel{Margin=new Thickness(0,7,0,4)};body.Children.Add(nav);
@@ -33,8 +34,10 @@ namespace BaliDesktop
             for(int i=0;i<WorldPages.Length;i++)
             {
                 var page=(WorldPage)i;
-                worldTabs[i]=PetControl(nav,WorldPages[i],()=>OpenWorldPage(page));
+                worldTabs[i]=PetControl(nav,WorldPages[i],()=>{if(page==WorldPage.Habitacion)careOpen=worldPage!=page || !careOpen;OpenWorldPage(page);});
+                if(i>=4)worldTabs[i].Visibility=Visibility.Collapsed;
             }
+            PetControl(nav,"Juegos",()=>{if(worldDraftDirty)return;OpenWorldPage(WorldPage.Habitacion);if(life.PetProgress.Sequence==null)BeginPetGame();});
             worldPanel=new StackPanel{Margin=new Thickness(1,0,0,9)};body.Children.Add(worldPanel);
             SetWorldTab();
         }
@@ -247,7 +250,7 @@ namespace BaliDesktop
         }
         void ResetWorldPresentation()
         {
-            worldDraft=null;worldDraftDirty=false;decorLight=null;worldPage=WorldPage.Habitacion;
+            careOpen=false;worldDraft=null;worldDraftDirty=false;decorLight=null;worldPage=WorldPage.Habitacion;
             if(worldTabs==null)return;
             foreach(var tab in worldTabs)tab.IsEnabled=true;
             SetWorldTab();worldPanel.Children.Clear();petScroll.ScrollToTop();
