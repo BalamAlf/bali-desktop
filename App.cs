@@ -178,7 +178,7 @@ namespace BaliDesktop
             timer.Tick += Tick;
             timer.Interval = TimeSpan.FromMilliseconds(33);
             timer.Start();
-            store.Log("Bali Desktop 1.13 · Bali Life Preview 4 · inicio local");
+            store.Log("Bali Desktop 1.15 RC1 · inicio local");
             if (openLipLab) OpenPanel(LipTab);
             else if (openIntelligence) OpenPanel(IntelligenceTab);
             else if (openAgents) OpenPanel(AgentsTab);
@@ -413,6 +413,7 @@ namespace BaliDesktop
             menu.Items.Add(reaction);
             AddTray(menu,"Detener automatizaciones",StopAllWorkflows);
             AddTray(menu,"Automatizaciones",()=>OpenPanel(ComputerTab+1));
+            AddTray(menu,"Manual sin conexión",OpenUserManual);
             AddTray(menu,"Salir",()=>{ life.InterruptInitiative(DateTime.UtcNow); Save(); Shutdown(); });
             OrganizeTray(menu);
             tray=new Forms.NotifyIcon { Icon=icon, Text="Bali Desktop", ContextMenuStrip=menu, Visible=true };

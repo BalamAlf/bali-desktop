@@ -63,6 +63,7 @@ namespace BaliDesktop
         }
         void SettingsDirectory(Panel page)
         {
+            ActionButton(page,"Manual sin conexión (PDF)",OpenUserManual);
             var search=new TextBox{MaxLength=100,Margin=new Thickness(0,0,0,12)};
             page.Children.Add(Label("Buscar en ajustes"));page.Children.Add(search);
             System.Windows.Automation.AutomationProperties.SetName(search,"Buscar en ajustes");

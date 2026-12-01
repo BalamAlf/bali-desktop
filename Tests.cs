@@ -259,7 +259,8 @@ namespace BaliDesktop
             try
             {
                 element.UpdateLayout();
-                var target=new RenderTargetBitmap((int)Math.Ceiling(element.ActualWidth),(int)Math.Ceiling(element.ActualHeight),96,96,PixelFormats.Pbgra32);
+                double scale=Environment.GetEnvironmentVariable("BALI_RELEASE_CAPTURES")=="1"?1.5:1;
+                var target=new RenderTargetBitmap((int)Math.Ceiling(element.ActualWidth*scale),(int)Math.Ceiling(element.ActualHeight*scale),96*scale,96*scale,PixelFormats.Pbgra32);
                 target.Render(element);
                 var encoder=new PngBitmapEncoder();
                 encoder.Frames.Add(BitmapFrame.Create(target));

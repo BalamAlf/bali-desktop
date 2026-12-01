@@ -261,6 +261,7 @@ namespace BaliDesktop
                         PetMeasure("Habitación y minijuego durante transición lumínica",now);
                         SmartResult(roomLight==RoomLight.Night && roomPeriod.Text=="Noche","El escenario completa la transición gradual a la noche");
                         Capture(petWindow,"bali-habitacion-nocturna.png");
+                        Capture(petWindow,"bali-minijuego.png");
                         foreach(int symbol in life.PetProgress.Sequence.ToArray())PetClickTest(petSymbols[symbol]);
                         SmartResult(life.PetProgress.GamesWon==1 && petGameHint.Text.Contains("completa"),"Secuencia WPF completa durando tres símbolos y concede puntos locales");
                         var score=life.PetProgress.Experience;

@@ -1,4 +1,4 @@
-#ifndef PayloadDir
+﻿#ifndef PayloadDir
   #error Supply PayloadDir using Build-Installer.ps1.
 #endif
 #ifndef OutputFolder
@@ -55,6 +55,10 @@ Source: "{#PayloadDir}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignorevers
 #ifdef IncludeDistribution
 Source: "{#PayloadDir}\stt\*"; DestDir: "{app}\stt"; Flags: ignoreversion
 Source: "{#PayloadDir}\LEEME.txt"; DestDir: "{app}"; Flags: ignoreversion
+#endif
+
+#ifdef IncludeManual
+Source: "{#PayloadDir}\BaliDesktop-*-Manual-ES.pdf"; DestDir: "{app}"; Flags: ignoreversion
 #endif
 
 [Icons]

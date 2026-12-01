@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory=$true)][string]$Compiler,
     [string]$BuildDirectory=(Join-Path $PSScriptRoot '..\dist\1.10.1-release'),
     [string]$OutputDirectory=(Join-Path $PSScriptRoot '..\dist\release'),
@@ -30,6 +30,12 @@ if($Distribution){
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $licenseDir
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LEEME.txt') -Destination $stage
+    $manualPath=Join-Path $inputPath ('BaliDesktop-'+$Version+'-RC1-Manual-ES.pdf')
+    if(Test-Path -LiteralPath $manualPath){
+        Copy-Item -LiteralPath $manualPath -Destination $stage
+        Copy-Item -LiteralPath $manualPath -Destination $dest
+        $definitions+='/DIncludeManual'
+    }elseif($Version -eq '1.15.0'){throw 'La distribución 1.15 RC1 requiere el manual PDF.'}
     $definitions+='/DIncludeDistribution'
 }
 & (Resolve-Path -LiteralPath $Compiler).Path @definitions (Join-Path $PSScriptRoot 'BaliDesktop.iss')
@@ -43,7 +49,9 @@ if($Distribution){
     $zip=Join-Path $dest ('BaliDesktop-'+$Version+'-RC1-Portable-x64.zip')
     if(Test-Path -LiteralPath $zip){throw "Ya existe $zip. Usa una carpeta nueva para preparar otra candidata."}
     [IO.Compression.ZipFile]::CreateFromDirectory($stage,$zip,[IO.Compression.CompressionLevel]::Optimal,$false)
-    $sums=foreach($file in @($target,$zip)){
+    $files=@($target,$zip)
+    if(Test-Path -LiteralPath $manualPath){$files+=Join-Path $dest ([IO.Path]::GetFileName($manualPath))}
+    $sums=foreach($file in $files){
         (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()+'  '+[IO.Path]::GetFileName($file)
     }
     $sums | Set-Content -Encoding ascii -LiteralPath (Join-Path $dest 'SHA256SUMS.txt')

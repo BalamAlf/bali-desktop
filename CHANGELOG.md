@@ -1,4 +1,12 @@
-# Cambios
+﻿# Historial de cambios
+
+## 1.15 RC1
+
+- Bali Life incorpora Diorama de latón, Puerto de píxeles y Taller personalizable, con rutas, acciones al llegar y cancelación.
+- El menú flotante y Ajustes reúnen accesos por categoría y un buscador local.
+- El editor flotante conserva la conversación y marca las respuestas limitadas por longitud.
+- El instalador y el ZIP incluyen el manual en español con acceso local desde Ajustes.
+- Las capturas de distribución proceden del ejecutable candidato con perfiles de demostración.
 
 ## 1.13.0 RC1 · Proactive Intelligence, Optimization & Stability
 

@@ -523,6 +523,7 @@ namespace BaliDesktop
                 if(!settings.Voice)settings.Experience.CompactResponse=0;Save();});
             add(menu,"Ocultar temporalmente",HidePet);
             add(menu,"Configuración",()=>OpenPanel(SettingsTab));
+            add(menu,"Manual sin conexión",OpenUserManual);
             add(menu,"Salir",()=>{Save();Shutdown();});
             var original=menu.Items.OfType<MenuItem>().ToArray();
             menu.Items.Clear();
