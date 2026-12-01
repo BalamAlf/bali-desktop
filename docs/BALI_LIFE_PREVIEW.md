@@ -1,4 +1,43 @@
-# Bali Life Preview 3 — Embodied Life & Visual Quality
+﻿# Bali Life Preview 4 — Customization & Living World
+
+En **Bali Life**, abre **Personalización** para probar materiales, luces y accesorios en el cuerpo articulado. Abre **Decoración** para cambiar los muebles, retirar el cuadro o las plantas y comparar la habitación de día y de noche. Los cambios se ven al instante en el cuarto. Usa **Guardar** para conservarlos o **Cancelar** para recuperar la selección anterior. Las plantas también se pueden trasladar del aparador a la estantería. Las huellas de los muebles grandes permanecen fijas para mantener los pasillos despejados.
+
+El **Inventario** agrupa alimentos, juguetes, accesorios, muebles, decoraciones y coleccionables. Los alimentos se descuentan al usarlos y se reponen gratis. Los juguetes disparan actividades dentro del taller. Desde el inventario también se pueden probar los accesorios y la decoración desbloqueados. La progresión aprovecha los XP de la versión anterior. El nivel se deriva de la experiencia guardada y los objetos disponibles se calculan a partir de sus umbrales.
+
+Bali lee, dibuja, escucha su radio, juega con una pelota, cuida plantas y ordena objetos mediante posturas y objetos animados. La elección parte de sus necesidades, personalidad, curiosidad, hora y actividades anteriores. **Estado** muestra su nivel y las aficiones del personaje. **Diario** conserva hasta 24 hitos recientes. Las aficiones y el diario viven dentro del progreso virtual y se guardan con la configuración local. El modo conserva el valor de activación que ya tuviera el perfil.
+
+La escena sigue siendo vectorial en WPF y conserva su estilo retrofuturista. El reloj analógico del mueble es decorativo. El render de la habitación se almacena por período del día y se vuelve a preparar solo al cambiar sus variantes. El cuerpo usa los cuatro rostros existentes y sus accesorios se mueven con las extremidades o la cabeza. La animación gráfica se suspende al cerrar la habitación.
+
+## Capturas de Preview 4
+
+Las pruebas usaron la aplicación WPF de Windows con progreso sintético. Las capturas nocturnas seleccionan deliberadamente esa luz desde el editor. Las capturas están en `docs/images/bali-life-preview`.
+
+- [Taller decorado](images/bali-life-preview/preview4-habitacion.png) y [cuerpo completo](images/bali-life-preview/preview4-cuerpo.png).
+- [Personalización](images/bali-life-preview/preview4-personalizacion.png) e [inventario](images/bali-life-preview/preview4-inventario.png).
+- [Decoración con luz nocturna](images/bali-life-preview/preview4-decoracion-noche.png) y [actividad autónoma](images/bali-life-preview/preview4-autonomia.png).
+- [Diario](images/bali-life-preview/preview4-diario.png) y [tema claro](images/bali-life-preview/preview4-tema-claro.png).
+
+## Validación de Preview 4
+
+La compilación de Windows x64 está en `dist/bali-life-preview-4/BaliDesktop.exe`. Se inició con el perfil habitual y quedó visible únicamente Bali flotante. El perfil ya tenía Bali Life activado y mantuvo esa preferencia.
+
+Pasaron 26 comprobaciones de reglas y 28 de la aplicación WPF, incluida la recuperación de la partida y de los nuevos datos tras reiniciar. Se comprobó la marcha, el cuerpo de pie, sentado y acostado, el movimiento del rostro y las cuatro apariencias. En la sesión sostenida, Bali eligió cuidar las plantas, caminó hasta la estantería, completó la actividad y registró su afición en Estado y el hito en Diario. El asistente respondió por la ruta local en Concentrado y el contador de solicitudes a DeepSeek permaneció en cero. Después de compactar las filas de Personalización se repitió ese recorrido en la compilación entregada y se comprobó que los botones Guardar y Cancelar quedan visibles sin desplazar el cuarto en la pantalla de prueba. También se verificó que Cancelar restaura el acabado guardado.
+
+| Escenario WPF | Duración | CPU del equipo | RAM residente | RAM privada |
+| --- | ---: | ---: | ---: | ---: |
+| Bali Life desactivado durante el arranque | 8,0 s | 1,79 % | 150,6 MiB | 120,5 MiB |
+| Bali Life activo con habitación cerrada | 8,1 s | 0,29 % | 164,7 MiB | 137,1 MiB |
+| Habitación abierta, robot de pie | 5,0 s | 1,01 % | 216,4 MiB | 181,2 MiB |
+| Marcha hacia la estación, con captura | 1,7 s | 1,00 % | 230,6 MiB | 192,0 MiB |
+| Transición nocturna y minijuego | 3,1 s | 3,08 % | 341,5 MiB | 303,5 MiB |
+| Vista previa de Decoración | 8,0 s | 0,84 % | 300,2 MiB | 261,4 MiB |
+| Inventario abierto | 8,0 s | 0,75 % | 259,8 MiB | 222,9 MiB |
+
+Las fases fueron consecutivas en el mismo proceso y precedieron al ajuste final de disposición de Personalización. El intervalo continuo de 137,5 segundos incluyó Decoración, Inventario, capturas y una actividad autónoma completa. El promedio fue 1,01 % de CPU del equipo y la memoria residente pasó de 386,3 a 261,6 MiB. La memoria de inicio de ese intervalo incluye preparación y capturas de escenas. Estas mediciones describen una sesión corta en un solo equipo. El uso durante varias horas, la navegación manual con una mano y el encuadre en pantallas pequeñas o varios monitores quedan pendientes.
+
+En `evidence/bali-life-preview-4-final` se guardaron `rules/reglas.txt`, `wpf/sesion.txt`, `wpf/runtime.txt`, `layout/runtime.txt` y `arranque-habitual.txt`.
+
+## Historial de Preview 3 — Embodied Life & Visual Quality
 
 ## Variante retrofuturista
 

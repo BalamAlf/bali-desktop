@@ -181,6 +181,24 @@ namespace BaliDesktop
             settings.Experience.Theme=previous;StylePetLife();
         }
 
+        void WorldLayoutCheck(double now)
+        {
+            settings.Voice=false;settings.Experience.Theme=2;
+            TogglePetLife(true);OpenPetLife();BeginWorldValidation(now);
+            ClickWorldChoice("Cancelar");
+            PetClickTest(worldTabs[(int)WorldPage.Personalizacion]);
+            ClickWorldChoice("Acero");ClickWorldChoice("Muñeca");
+            petWindow.UpdateLayout();
+            var save=worldPanel.Children.OfType<Panel>().SelectMany(x=>x.Children.OfType<Button>()).Single(x=>(string)x.Content=="Guardar");
+            var bottom=save.TransformToAncestor(petSurface).Transform(new System.Windows.Point(0,save.ActualHeight));
+            SmartResult(bottom.Y<=petSurface.ActualHeight && bottom.Y>0 && petScroll.VerticalOffset==0,
+                "Personalización muestra Guardar y Cancelar sin desplazar el cuarto en la pantalla de prueba");
+            Capture(petWindow,"preview4-personalizacion-compacta.png");
+            ClickWorldChoice("Cancelar");
+            SmartResult(life.World.Design.Shell==1,"Cancelar el cambio de acabado conserva la carcasa guardada");
+            Shutdown(smartFailed?1:0);
+        }
+
         void WorldRestoreCheck()
         {
             var w=life.World;

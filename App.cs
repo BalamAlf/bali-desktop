@@ -81,7 +81,7 @@ namespace BaliDesktop
                 if (args.Length > 1 && args[0] == "--workflow-real") return Tests.WorkflowEvidence(args[1]);
                 if (args.Length > 1 && args[0] == "--computer-fixture") return Tests.ComputerFixture(args[1]);
                 if (args.Length > 1 && args[0] == "--pdf-text") return PersonalDocuments.PdfWorker(args[1]);
-                bool petCheck=args.Length>1 && (args[0]=="--bali-life-check" || args[0]=="--bali-life-restore");
+                bool petCheck=args.Length>1 && (args[0]=="--bali-life-check" || args[0]=="--bali-life-restore" || args[0]=="--bali-life-layout");
                 bool validate = petCheck || args.Length > 1 && (args[0] == "--validate" || args[0] == "--restart-test" || args[0]=="--agent-check" || args[0]=="--voice-ui-check" || args[0]=="--lips-check" || args[0]=="--floating-check" || args[0]=="--personal-check" || args[0]=="--workflow-check" || args[0]=="--experience-check" || args[0]=="--rc1-check" || args[0]=="--smart-check" || args[0]=="--compact-send-check" || args[0]=="--memory-check" || args[0]=="--personal-agent-check" || args[0]=="--initiative-check" || args[0]=="--objective-seed" || args[0]=="--objective-restore");
                 bool owner;
                 using (var mutex = new Mutex(true,validate?@"Local\BaliDesktop.Validation":@"Local\BaliDesktop",out owner))

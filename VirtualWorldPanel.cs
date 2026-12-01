@@ -103,10 +103,15 @@ namespace BaliDesktop
             System.Windows.Automation.AutomationProperties.SetItemStatus(button,selected?"Seleccionado":"");
             return button;
         }
-        void WorldSelection(Panel parent,string heading,string[] labels,int selected,Action<int> change)
+        void WorldSelection(Panel parent,string heading,string[] labels,int selected,Action<int> change,bool compact=false)
         {
-            PetText(parent,heading,12).FontWeight=FontWeights.SemiBold;
+            if(!compact)PetText(parent,heading,12).FontWeight=FontWeights.SemiBold;
             var row=WorldRow(parent);
+            if(compact)
+            {
+                var label=PetText(row,heading,12);
+                label.FontWeight=FontWeights.SemiBold;label.Width=96;label.VerticalAlignment=VerticalAlignment.Center;
+            }
             for(int i=0;i<labels.Length;i++)
             {
                 int option=i;
@@ -119,10 +124,10 @@ namespace BaliDesktop
             switch(worldPage)
             {
                 case WorldPage.Personalizacion:
-                    WorldSelection(worldPanel,"Carcasa",new[]{"Esmalte verde","Cobre","Acero"},worldDraft.Shell,i=>{worldDraft.Shell=i;MarkWorldDraft();});
-                    WorldSelection(worldPanel,"Luz del cuerpo",new[]{"Cian","Ámbar","Salvia"},worldDraft.Light,i=>{worldDraft.Light=i;MarkWorldDraft();});
-                    WorldSelection(worldPanel,"Acabado",new[]{"Satinado","Mate"},worldDraft.Finish,i=>{worldDraft.Finish=i;MarkWorldDraft();});
-                    WorldSelection(worldPanel,"Accesorios",GearLabels,(int)activeGear,i=>activeGear=(GearSlot)i);
+                    WorldSelection(worldPanel,"Carcasa",new[]{"Esmalte verde","Cobre","Acero"},worldDraft.Shell,i=>{worldDraft.Shell=i;MarkWorldDraft();},true);
+                    WorldSelection(worldPanel,"Luz del cuerpo",new[]{"Cian","Ámbar","Salvia"},worldDraft.Light,i=>{worldDraft.Light=i;MarkWorldDraft();},true);
+                    WorldSelection(worldPanel,"Acabado",new[]{"Satinado","Mate"},worldDraft.Finish,i=>{worldDraft.Finish=i;MarkWorldDraft();},true);
+                    WorldSelection(worldPanel,"Accesorios",GearLabels,(int)activeGear,i=>activeGear=(GearSlot)i,true);
                     var gear=WorldRow(worldPanel);
                     WorldChoice(gear,"Sin accesorio",worldDraft.Gear[(int)activeGear]==null,()=>ChooseGear(null));
                     foreach(var item in BaliLifeEngine.WorldCatalog.Where(x=>x.Shelf==PetShelf.Accesorios && x.Gear==activeGear))

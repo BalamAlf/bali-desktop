@@ -125,6 +125,11 @@ namespace BaliDesktop
             try
             {
                 if(now>205)throw new TimeoutException("Prueba de Bali Life.");
+                if(petValidation=="--bali-life-layout")
+                {
+                    if(now>=2)WorldLayoutCheck(now);
+                    return;
+                }
                 if(petValidation=="--bali-life-restore")
                 {
                     var saved=life.PetProgress;
