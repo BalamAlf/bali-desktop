@@ -495,17 +495,17 @@ namespace BaliDesktop
             var background=ColorOf(LightTheme?"#F8FAFC":"#142637");
             var menu=new ContextMenu{Placement=target==null?System.Windows.Controls.Primitives.PlacementMode.MousePoint:
                 System.Windows.Controls.Primitives.PlacementMode.Top,PlacementTarget=target,Background=background,Foreground=foreground,
-                Resources=ExperienceResources(foreground,background,ColorOf(LightTheme?"#D8E6EF":"#243D51"))};
+                Resources=FloatingMenuResources(LightTheme),UseLayoutRounding=true,SnapsToDevicePixels=true};
             petMenu=menu;
             Action<ItemsControl,string,Action> add=(parent,name,click)=>
             {
-                var item=new MenuItem{Header=name,MinHeight=30,Padding=new Thickness(10,5,10,5)};
+                var item=new MenuItem{Header=name};
                 item.Click+=(s,e)=>click();parent.Items.Add(item);
             };
             add(menu,"Hablar con Bali",ToggleFloatingVoice);
             add(menu,"Escribir a Bali",OpenFloatingWriting);
             add(menu,"Acciones de Bali",FocusFloatingActions);
-            if(life.PetProgress!=null && life.PetProgress.Enabled)add(menu,"Bali Life",OpenPetLife);
+            
             add(menu,"Abrir panel principal",()=>OpenPanel());
             add(menu,"Consultar pendientes",()=>{OpenCompactChat();compactInput.Text="qué pendientes tengo hoy";SendCompact(false);});
             var modes=new MenuItem{Header="Modo · "+settings.Mode};menu.Items.Add(modes);
@@ -528,8 +528,9 @@ namespace BaliDesktop
             menu.Items.Clear();
             foreach(var title in Sections)
             {
-                if(title=="Bali Life"){add(menu,title,OpenWorldDestination);continue;}
-                var group=new MenuItem{Header=title,MinHeight=36,Icon=new TextBlock{Text=SectionIcon(title),FontFamily=new FontFamily("Segoe MDL2 Assets")}};menu.Items.Add(group);
+                
+                var group=new MenuItem{Header=title,MinWidth=202,Icon=new TextBlock{Text=SectionIcon(title),FontSize=16,FontFamily=new FontFamily("Segoe MDL2 Assets")}};menu.Items.Add(group);
+                if(title=="Bali Life"){group.Click+=(s,e)=>OpenWorldDestination();continue;}
                 if(title=="Mi día")add(group,"Agenda",()=>OpenPanel(AgendaTab));
                 if(title=="Memoria")add(group,"Conocimiento",()=>OpenPanel(AgendaTab+3));
                 if(title=="Asistente")add(group,"Herramientas y automatizaciones",()=>OpenPanel(WorkflowTab));
