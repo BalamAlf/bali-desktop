@@ -95,6 +95,7 @@ namespace BaliDesktop
             if(!intelCaptured && now>1)
             {
                 Capture(panel,"inteligencia.png");
+                OpenPanel(3);panel.UpdateLayout();Capture(panel,"accesibilidad-voz.png");
                 intelCaptured=true;
                 panel.Close();
             }

@@ -240,6 +240,9 @@ namespace BaliDesktop
             Toggle(page,"Consultas directas a DeepSeek mediante voz",settings.Intelligence.DirectVoiceOnline,n=>settings.Intelligence.DirectVoiceOnline=n);
             Toggle(page,"Confirmar verbalmente transcripciones dudosas",settings.Intelligence.ConfirmVoiceOnline,n=>settings.Intelligence.ConfirmVoiceOnline=n);
             Toggle(page,"Abrir automáticamente el chat al consultar por voz",settings.Intelligence.AutoOpenVoiceChat,n=>settings.Intelligence.AutoOpenVoiceChat=n);
+            Heading(page,"Accesibilidad por voz");
+            Toggle(page,"Escuchar la palabra Bali en este equipo",settings.Intelligence.WakeByName,n=>{settings.Intelligence.WakeByName=n;if(!n)StopWake();});
+            ActionButton(page,"Detener escucha y turno activo",EmergencyVoiceStop);
             Toggle(page,"Conversación continua desde Bali flotante",settings.Intelligence.ContinuousVoice,n=>
             { settings.Intelligence.ContinuousVoice=n; if(!n && followUp && capture!=null) CancelDialogue("voz"); });
             Toggle(page,"Usar el último tema en preguntas de seguimiento",settings.Intelligence.VoiceTopicContext,n=>
@@ -307,7 +310,7 @@ namespace BaliDesktop
             actions.Children.Add(select);
             var text=Label("");
             page.Children.Add(text);
-            diagnostics=new TextBlockBridge(text,()=>String.Format("Bali Desktop 1.16.1 · WPF\nVida artificial activa · {0}\nCPU {1:0.00} % del equipo · RAM {2} MiB\nContexto online: {4}\nRegistro: {3}",
+            diagnostics=new TextBlockBridge(text,()=>String.Format("Bali Desktop 1.17 · WPF\nVida artificial activa · {0}\nCPU {1:0.00} % del equipo · RAM {2} MiB\nContexto online: {4}\nRegistro: {3}",
                 voice.Status,currentCpu,currentRam,Path.Combine(store.Folder,"bali.log"),contextLabels));
             ActionButton(page,"Abrir registro técnico",()=>{var path=Path.Combine(store.Folder,"bali.log"); if(File.Exists(path))Process.Start("notepad.exe","\""+path+"\"");});
         }

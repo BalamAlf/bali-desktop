@@ -82,7 +82,7 @@ namespace BaliDesktop
         }
         void EndFloating()
         {
-            floatingActive=followUp=false;compactVoiceTurn=false;
+            listenOnce=false;floatingActive=followUp=false;compactVoiceTurn=false;
             manualVoiceEnd=false;
             floatingRearm=0;
             floatingDetector=null;
@@ -93,13 +93,14 @@ namespace BaliDesktop
         }
         void FloatingTick(double now)
         {
+            WakeTick(now);
             if(floatingRearm>0 && now>=floatingRearm)
             {
                 floatingRearm=0;
                 if(floatingActive && ContinueVoice() && !speaking && !speechPending &&
                     capture==null && transcription==null && !busyConversation)
                 {
-                    followUp=true;
+                    listenOnce=false;followUp=true;
                     if(!StartListening(true)) EndFloating();
                 }
                 else EndFloating();
@@ -154,12 +155,15 @@ namespace BaliDesktop
             else EndFloating();
         }
         bool ContinueVoice()
-        {return settings.Intelligence.ContinuousVoice || ComputerContinuation || VisualAwaitsReply() || DesktopAwaitsAnswer() || WorkflowAwaitsAnswer() || AgentAwaitsClarification || spokenQuestion.Active(clock.Elapsed.TotalSeconds) ||
+        {return listenOnce || settings.Intelligence.ContinuousVoice || ComputerContinuation || VisualAwaitsReply() || DesktopAwaitsAnswer() || WorkflowAwaitsAnswer() || AgentAwaitsClarification || spokenQuestion.Active(clock.Elapsed.TotalSeconds) ||
             toolsRouter.AwaitsTime("voz",DateTime.Now) || toolsRouter.AwaitsApproval("voz",DateTime.Now);}
         void RouteFloating(string recognized)
         {
             if(!floatingActive) return;
             if(Workflows.Normalize(recognized)=="cancela todo"){RouteWorkflow(recognized,true);return;}
+            var command=DesktopCatalog.Normalize(VisualSpeech.Normalize(recognized));
+            if(command=="deja de escuchar" || command=="desactiva la escucha permanente"){EmergencyVoiceStop();return;}
+            if(!dictationActive && !sttNeedsReview && VoicePreference(recognized))return;
             if(TryComputer(recognized,true))return;
             if(TryVisual(recognized,true))return;
             bool technicalClarification=TechnicalSpeech.IsAmbiguousVpn(recognized);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -21,11 +21,17 @@ namespace BaliDesktop
             if(Text.Length+separator.Length+value.Trim().Length>6000)return false;
             Text+=separator+value.Trim();return true;
         }
+        public bool RemoveLast(bool sentence)
+        {
+            var tail=Regex.Match(Text,sentence?@"[^.!?\r\n]+[.!?\s]*$":@"[\p{L}\p{N}]+[^\p{L}\p{N}]*$");
+            if(!tail.Success)return false;
+            Text=Text.Substring(0,tail.Index).TrimEnd();SelectionStart=Text.Length;SelectionLength=0;return true;
+        }
         public bool Punctuation(string spoken)
         {
-            string value=spoken=="punto y aparte"?".\n\n":spoken=="coma"?",":spoken=="punto"?".":spoken=="dos puntos"?":":null;
+            string value=spoken=="punto y aparte"?".\n\n":spoken=="nueva linea"?"\n":spoken=="nuevo parrafo"?"\n\n":spoken=="coma"?",":spoken=="punto"?".":spoken=="dos puntos"?":":null;
             if(value==null || Text.Length==0 || Text.Length+value.Length>6000)return false;
-            Text=Text.TrimEnd()+value;return true;
+            Text=Text.TrimEnd()+value;SelectionStart=Text.Length;SelectionLength=0;return true;
         }
         public bool SelectLast(bool paragraph)
         {

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -46,6 +46,9 @@ namespace BaliDesktop
             draft.Add("Texto errado");draft.SelectLast(false);draft.Add("corregido");draft.Punctuation("punto y aparte");
             draft.Add("Segundo párrafo");draft.SelectLast(true);
             Check(draft.Text=="Texto corregido.\n\nSegundo párrafo" && draft.Selected=="Segundo párrafo","Corrige y selecciona texto solo en el borrador",log);
+            var revision=new DictationDraft();revision.Add("Uno. Dos tres");revision.RemoveLast(false);
+            Check(revision.Text=="Uno. Dos" && revision.RemoveLast(true) && revision.Text=="Uno." &&
+                revision.Punctuation("nuevo parrafo") && revision.Add("Fin") && revision.Text=="Uno.\n\nFin","Revisión de borrador por voz",log);
             var literal=new DictationDraft();
             Check(literal.Add("envía un correo") && literal.Text=="envía un correo" && WhisperRecognizer.Clean("Microsoft",true)=="Microsoft" &&
                 WhisperRecognizer.Clean("Microsoft")==null,"El dictado conserva texto literal y permite una sola palabra",log);

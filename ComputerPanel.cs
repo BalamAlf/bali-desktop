@@ -216,7 +216,7 @@ namespace BaliDesktop
             string key=DesktopCatalog.Normalize(VisualSpeech.Normalize(text));
             if(key=="cancela el dictado" || key=="cancela dictado")
             {StopComputer(true);ReportComputer("Dictado descartado.",true);return;}
-            if(key=="termina el dictado" || key=="finaliza el dictado")
+            if(key=="termina el dictado" || key=="finaliza el dictado" || key=="confirma el texto")
             {
                 var target=dictationTarget;var draft=dictation.Text;var ex=visualSettings.Exclusions.ToArray();
                 dictationActive=false;dictationTarget=null;
@@ -224,6 +224,17 @@ namespace BaliDesktop
                 AskComputer("dictado","¿Inserto el borrador en Bloc de notas?",t=>DictationWriter.Insert(target,draft,ex,t));
                 return;
             }
+            var correction=Regex.Match(text,@"^cambia\s+([\p{L}\p{N}-]+)\s+por\s+([\p{L}\p{N}-]+)[.!?]?$",RegexOptions.IgnoreCase);
+            if(correction.Success)
+            {
+                var hits=Regex.Matches(dictation.Text,@"\b"+Regex.Escape(correction.Groups[1].Value)+@"\b",RegexOptions.IgnoreCase);
+                if(hits.Count!=1){ReportComputer("Necesito una palabra que aparezca una sola vez en el borrador.",true);return;}
+                dictation.SelectionStart=hits[0].Index;dictation.SelectionLength=hits[0].Length;
+                ReportComputer(dictation.ReplaceSelection(correction.Groups[2].Value)?"Palabra corregida.":"El borrador excede el límite.",true);return;
+            }
+            if(key=="lee lo que escribi"){ReportComputer(String.IsNullOrWhiteSpace(dictation.Text)?"El borrador está vacío.":dictation.Text,true);return;}
+            if(key=="borra la ultima palabra" || key=="borra la ultima frase")
+            {ReportComputer(dictation.RemoveLast(key.EndsWith("frase"))?"Borrado del borrador.":"El borrador está vacío.",true);return;}
             if(key=="corrige la ultima palabra" || key=="selecciona la ultima palabra" || key=="selecciona el ultimo parrafo")
             {ReportComputer(dictation.SelectLast(key.EndsWith("parrafo"))?"Texto seleccionado en el borrador. Puedes dictar el reemplazo.":"No hay texto que seleccionar.",true);return;}
             if(key=="copia el texto seleccionado" || key=="copia el borrador")
@@ -241,7 +252,7 @@ namespace BaliDesktop
                 return;
             }
             var punctuation=Regex.Replace(key,@"^agrega (?:un |una )?","");
-            if(punctuation=="punto y aparte" || punctuation=="punto" || punctuation=="coma" || punctuation=="dos puntos")
+            if(punctuation=="nueva linea" || punctuation=="nuevo parrafo" || punctuation=="punto y aparte" || punctuation=="punto" || punctuation=="coma" || punctuation=="dos puntos")
             {ReportComputer(dictation.Punctuation(punctuation)?"Puntuación agregada.":"Primero dicta texto.",true);return;}
             var replacement=Regex.Match(text,@"^(?:sustituye|reemplaza) (?:por|lo seleccionado por)\s+(.+)$",RegexOptions.IgnoreCase);
             if(replacement.Success && dictation.SelectionLength>0)

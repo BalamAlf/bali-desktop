@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -287,10 +287,10 @@ namespace BaliDesktop
                 using(var engine=new SpeechRecognitionEngine(selected))
                 {
                     var phrases=desktopApproval?SpokenQuestion.DesktopAnswers:dictation?
-                        new[]{"termina el dictado","cancela el dictado","corrige la última palabra","agrega un punto y aparte","selecciona el último párrafo","copia el borrador","pega en el borrador"}:
+                        new[]{"nueva línea","nuevo párrafo","borra la última palabra","borra la última frase","lee lo que escribí","confirma el texto","termina el dictado","cancela el dictado","corrige la última palabra","agrega un punto y aparte","selecciona el último párrafo","copia el borrador","pega en el borrador"}:
                         LocalConversationProvider.Commands.Concat(LocalConversationProvider.ContextCommands)
                         .Concat(LocalConversationProvider.ControlCommands)
-                        .Concat(TechnicalSpeech.Phrases).Concat(IncludeWorkflowVocabulary?Workflows.VoicePhrases.Concat(InitiativePolicy.Replies):new string[0])
+                        .Concat(BaliApp.AccessibilityCommands).Concat(TechnicalSpeech.Phrases).Concat(IncludeWorkflowVocabulary?Workflows.VoicePhrases.Concat(InitiativePolicy.Replies):new string[0])
                         .Concat(DesktopVocabulary).Concat(MemoryVocabulary).Concat(new[]{"en qué nos quedamos","qué sabes de mis preferencias",
                             "no guardes esta conversación","confirma el olvido","cancela el olvido","de dónde obtuviste esa información"})
                         .Distinct(StringComparer.OrdinalIgnoreCase)

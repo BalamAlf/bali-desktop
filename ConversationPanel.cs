@@ -353,6 +353,7 @@ namespace BaliDesktop
         }
         bool StartListening(bool floating=false)
         {
+            StopWake();
             if((floatingActive && !floating) || busyConversation || desktopWork!=null || visualWork!=null || computerWork!=null || capture!=null || transcription!=null) return false;
             if((!floating && !settings.Microphone) || (!CurrentStt.Available && !(sttDemo && compareStt && whisperStt.Available)))
             {
@@ -562,6 +563,7 @@ namespace BaliDesktop
         }
         void Play(string text)
         {
+            StopWake();
             if(capture!=null || transcription!=null) return;
             StopPlayback();
             lipStatus="Preparando voz";

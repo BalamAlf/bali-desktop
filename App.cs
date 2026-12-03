@@ -59,6 +59,7 @@ namespace BaliDesktop
         {
             try
             {
+                if(args.Length==2 && args[0]=="--wake-audio")return Tests.WakeAudio(args[1]);
                 if (args.Length > 0 && args[0] == "--test") return Tests.Run(args[1]);
                 if (args.Length > 0 && args[0] == "--probe") return Tests.Probe(args[1]);
                 if (args.Length > 1 && args[0] == "--deepseek-diagnostics") return DeepSeekDiagnostics.Run(args[1]);
@@ -180,7 +181,7 @@ namespace BaliDesktop
             timer.Tick += Tick;
             timer.Interval = TimeSpan.FromMilliseconds(33);
             timer.Start();
-            store.Log("Bali Desktop 1.16.1 · desarrollo local");
+            store.Log("Bali Desktop 1.17 · desarrollo local");
             if (openLipLab) OpenPanel(LipTab);
             else if (openIntelligence) OpenPanel(IntelligenceTab);
             else if (openAgents) OpenPanel(AgentsTab);
@@ -438,7 +439,7 @@ namespace BaliDesktop
         }
         protected override void OnExit(ExitEventArgs e)
         {
-            closing=true;
+            closing=true; StopWake();
             if(connectorRegistry!=null)foreach(var cancellation in connectorRunning.Values.ToArray())cancellation.Cancel();
             if(catalogWork!=null)catalogWork.Cancel();
             if(workflowCancellation!=null)workflowCancellation.Cancel();

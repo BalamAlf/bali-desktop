@@ -22,6 +22,7 @@ namespace BaliDesktop
         [DataMember] public decimal Monthly=1m;
         [DataMember] public double Temperature=.65;
         [DataMember] public double LipSmoothness=.55, LipIntensity=.75;
+        [DataMember] public bool WakeByName;
         [DataMember] public bool ContinuousVoice;
         [DataMember] public bool DirectVoiceOnline=true, ConfirmVoiceOnline=true, AutoOpenVoiceChat;
         [DataMember] public bool VoiceTopicContext=true;

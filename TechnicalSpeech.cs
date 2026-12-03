@@ -19,7 +19,7 @@ namespace BaliDesktop
             "erre a eme|r a m:RAM","ce pe u|ce pé u|c p u:CPU","ge pe u|ge pé u|g p u:GPU","ese ese de|s s d:SSD","u ese be|u s b:USB",
             "de ene ese|d n s:DNS","hache te te pe ese|h t t p s:HTTPS","hache te te pe|h t t p:HTTP",
             "equis eme ele|equis em ele|x m l:XML","yeison|yéi son|j son|jei son:JSON","hache te eme ele|h t m l:HTML","ce ese ese|c s s:CSS",
-            "punto net:.NET","ce sharp|ce numeral|c sharp:C#","paiton:Python","gui jab|git jab:GitHub",
+            "uve be punto net|ve be punto net:VB.NET","a ese pe punto net:ASP.NET","a ce a efe:ACAF","punto net:.NET","ce sharp|ce numeral|c sharp:C#","paiton:Python","gui jab|git jab:GitHub",
             "guit:Git","güindous:Windows","línux:Linux","visual estudio code|visual estudio código|vs code:Visual Studio Code",
             "visual estudio:Visual Studio","obsídian:Obsidian","dip sic|deep seek:DeepSeek","códex:Codex","open code:OpenCode"};
         public static string[] Phrases {get{return new[]{"qué es una VPN","para qué sirve una VPN","qué es una uve pe ene","qué es una ve pe ene",

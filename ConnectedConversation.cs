@@ -51,6 +51,7 @@ namespace BaliDesktop
                     query=argument.Success?argument.Groups[1].Value.ToLowerInvariant()+" "+argument.Groups[2].Value:Workflows.Normalize(query);
                 }
             }
+            else if(normal=="consulta mi api autorizada"){id="api";query="leer";}
             else if(Regex.IsMatch(normal,@"(?:ultima version|release mas reciente).{0,24}bali desktop")){
                 id="github";query="ultima version";
                 var grant=GetConnectorGrant(id);
