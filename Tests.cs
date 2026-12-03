@@ -169,6 +169,7 @@ namespace BaliDesktop
     {
         void ValidateTick(double now)
         {
+            if(handsFreeValidation){HandsFreeTick(now);return;}
             if(connectedValidation!=null){ConnectedEvidenceTick(now);return;}
             if(deepSeekLiveCheck){DeepSeekLiveTick(now);return;}
             if(petValidation!=null) { PetValidationTick(now); return; }

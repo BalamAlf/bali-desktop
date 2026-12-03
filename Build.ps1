@@ -17,8 +17,9 @@ $source = Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' | ForEach-Obje
 $icon = Join-Path $PSScriptRoot 'installer\BaliDesktop.ico'
 [string[]]$iconOption = @()
 if (Test-Path -LiteralPath $icon) { $iconOption += "/win32icon:$icon" }
-& $compiler /nologo /warn:4 /optimize+ /target:winexe /platform:x64 "/out:$exe" "/win32manifest:$PSScriptRoot\Bali.manifest" @iconOption @refs @source "/resource:$PSScriptRoot\art\room\Diorama.png,Diorama.png" "/resource:$PSScriptRoot\art\room\Puerto.png,Puerto.png" "/resource:$PSScriptRoot\art\room\Torso.png,Torso.png"
+& $compiler /nologo /warn:4 /optimize+ /target:winexe /platform:x64 "/out:$exe" "/win32manifest:$PSScriptRoot\Bali.manifest" @iconOption @refs @source "/resource:$PSScriptRoot\art\room\Diorama.png,Diorama.png" "/resource:$PSScriptRoot\art\room\Puerto.png,Puerto.png" "/resource:$PSScriptRoot\art\room\Torso.png,Torso.png" "/resource:$PSScriptRoot\Borrador.html,Borrador.html"
 if ($LASTEXITCODE -ne 0) { throw "La compilación falló ($LASTEXITCODE)." }
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Borrador.html') -Destination $dist -Force
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $vendor=Join-Path $PSScriptRoot 'vendor'
 $packages=@('pdfpig.0.1.12','microsoft.bcl.hashcode.6.0.0','system.memory.4.6.0','system.buffers.4.6.0','system.numerics.vectors.4.6.0','system.runtime.compilerservices.unsafe.6.1.0')

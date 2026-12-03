@@ -49,6 +49,12 @@ namespace BaliDesktop
             var revision=new DictationDraft();revision.Add("Uno. Dos tres");revision.RemoveLast(false);
             Check(revision.Text=="Uno. Dos" && revision.RemoveLast(true) && revision.Text=="Uno." &&
                 revision.Punctuation("nuevo parrafo") && revision.Add("Fin") && revision.Text=="Uno.\n\nFin","Revisión de borrador por voz",log);
+            var tech=new DictationDraft{Technical=true};tech.Add("carpeta");tech.Symbol("barra inversa");tech.Add("v1");tech.Symbol("punto");tech.Add("2");
+            Check(tech.Text==@"carpeta\v1.2" && DictationDraft.TechnicalTerm("término ese cu ele",new TechnicalWord[0])=="SQL" &&
+                DictationDraft.TechnicalTerm("mi identificador",new TechnicalWord[0])=="mi identificador","Dictado técnico conserva rutas, versiones y texto ambiguo",log);
+            Check(!before.CodexDraft && !before.WordDraft && !before.BrowserDraft,"Los permisos anteriores no habilitan nuevos destinos de dictado",log);
+            Check(ComputerRequest.Parse("inicia dictado en Codex").Verb==ComputerVerb.Dictate && ComputerRequest.Parse("abre una pestaña nueva").Verb==ComputerVerb.NewTab &&
+                ComputerRequest.Parse("ve al principio").Verb==ComputerVerb.ScrollTop,"Navegación y dictado con destino por voz",log);
             var literal=new DictationDraft();
             Check(literal.Add("envía un correo") && literal.Text=="envía un correo" && WhisperRecognizer.Clean("Microsoft",true)=="Microsoft" &&
                 WhisperRecognizer.Clean("Microsoft")==null,"El dictado conserva texto literal y permite una sola palabra",log);
@@ -61,7 +67,7 @@ namespace BaliDesktop
             var app=new Application();
             var tabs=new TabControl();
             var list=new StackPanel();
-            for(int i=0;i<95;i++)list.Children.Add(new TextBlock{Text="Elemento sintético "+(i+1),FontSize=18,Margin=new Thickness(5)});
+            for(int i=0;i<(mode=="numbers"?5:95);i++)list.Children.Add(new TextBlock{Text="Elemento sintético "+(i+1),FontSize=18,Margin=new Thickness(5)});
             var scroll=new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Visible};
             AutomationProperties.SetName(scroll,"Lista de prueba");
             var tab1=new TabItem{Header="Primera",Content=scroll};
@@ -71,12 +77,12 @@ namespace BaliDesktop
             AutomationProperties.SetName(pass,"Campo protegido");
             var tab2=new TabItem{Header="Segunda",Content=mode=="protected"?(object)pass:edit};
             tabs.Items.Add(tab1);tabs.Items.Add(tab2);
-            if(mode!="main")tabs.SelectedIndex=1;
+            if(mode!="main" && mode!="numbers")tabs.SelectedIndex=1;
             var window=new Window{Title="Bali control prueba "+mode,Content=tabs,Width=580,Height=370,
                 WindowStartupLocation=WindowStartupLocation.CenterScreen,Topmost=true};
             window.Loaded+=(s,e)=>window.Dispatcher.BeginInvoke(new Action(()=>{
                 window.Activate();
-                if(mode=="protected")pass.Focus();else if(mode!="main")edit.Focus();
+                if(mode=="protected")pass.Focus();else if(mode!="main" && mode!="numbers")edit.Focus();
             }),DispatcherPriority.ApplicationIdle);
             var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(30)};
             timer.Tick+=(s,e)=>{timer.Stop();window.Close();};timer.Start();
@@ -124,6 +130,13 @@ namespace BaliDesktop
                             record("Activación de editor sintético",ComputerActions.Window(editWindow,ComputerVerb.Activate,excluded,CancellationToken.None),ComputerStatus.Verified);
                             var target=DictationWriter.Prepare(editWindow,excluded,true);
                             record("Dictado real con inserción verificada",DictationWriter.Insert(target,"Párrafo de prueba.",excluded,CancellationToken.None,true),ComputerStatus.Verified);
+                            var editorField=AutomationElement.FocusedElement;object textPattern;
+                            if(editorField.TryGetCurrentPattern(TextPattern.Pattern,out textPattern)){
+                                ((TextPattern)textPattern).DocumentRange.Select();
+                                var readSelection=BaliApp.ReadSelectionLocal(editWindow,CancellationToken.None);
+                                bool selection=readSelection.Contains("Párrafo de prueba.");
+                                log.WriteLine((selection?"PASS ":"FAIL ")+"Lectura local de selección en editor sintético.");pass&=selection;
+                            }
                             record("Cambio de contenido bloquea repetir",DictationWriter.Insert(target,"No repetir.",excluded,CancellationToken.None,true),ComputerStatus.Blocked);
                             using(var protectedEditor=StartComputerFixture("protected"))
                             {
@@ -157,7 +170,18 @@ namespace BaliDesktop
             while(timer.Elapsed.TotalSeconds<6)
             {
                 var value=VisualWindows.List(true).FirstOrDefault(x=>x.ProcessId==child.Id);
-                if(value!=null){Thread.Sleep(160);return value;}
+                if(value!=null){
+                    Thread.Sleep(180);
+                    if(VisualWindows.GetForegroundWindow()!=value.Handle){
+                        var root=AutomationElement.FromHandle(value.Handle);
+                        var control=root.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.IsKeyboardFocusableProperty,true),
+                            new PropertyCondition(AutomationElement.IsOffscreenProperty,false),new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
+                            new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.TabItem))));
+                        if(control!=null)try{control.SetFocus();}catch(InvalidOperationException){}
+                        if(VisualWindows.GetForegroundWindow()!=value.Handle){Thread.Sleep(100);continue;}
+                    }
+                    return value;
+                }
                 Thread.Sleep(90);
             }
             return null;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -10,7 +10,7 @@ namespace BaliDesktop
     {
         public string Name, Kind, Source, Runtime, AutomationId, State;
         public Rect Bounds;
-        public bool Enabled;
+        public bool Enabled, CanSelect, CanExpand;
         public override string ToString()
         {return Kind+" · "+Name+" · "+Source+" · "+Bounds.X.ToString("0")+", "+Bounds.Y.ToString("0")+(String.IsNullOrEmpty(State)?"":" · "+State);}
     }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -188,7 +188,8 @@ namespace BaliDesktop
                                 state=((TogglePattern)pattern).Current.ToggleState.ToString();
                             elements.Add(new VisualElement{Name=name.Substring(0,Math.Min(120,name.Length)),Kind=kind,Bounds=bounds,
                                 AutomationId=current.AutomationId,Runtime=String.Join(".",item.GetRuntimeId()),Enabled=current.IsEnabled,
-                                State=state,Source="UI Automation"});
+                                State=state,Source="UI Automation",CanSelect=kind=="TabItem" && item.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern),
+                                CanExpand=(kind=="MenuItem" || kind=="TreeItem") && item.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out pattern) && ((ExpandCollapsePattern)pattern).Current.ExpandCollapseState!=ExpandCollapseState.LeafNode});
                         }
                     }
                     if(item.TryGetCurrentPattern(TextPattern.Pattern,out pattern))

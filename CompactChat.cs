@@ -540,6 +540,14 @@ namespace BaliDesktop
                 if(title=="Asistente")add(group,"Herramientas y automatizaciones",()=>OpenPanel(WorkflowTab));
                 foreach(var item in original.Where(x=>MenuSection((string)x.Header)==title))group.Items.Add(item);
             }
+            var accessibility=new MenuItem{Header="Accesibilidad por voz",MinWidth=202,Icon=new TextBlock{Text="\uE720",FontSize=16,FontFamily=new FontFamily("Segoe MDL2 Assets")}};menu.Items.Add(accessibility);
+            add(accessibility,settings.Intelligence.WakeByName?"Desactivar palabra Bali":"Activar palabra Bali",()=>{settings.Intelligence.WakeByName=!settings.Intelligence.WakeByName;if(!settings.Intelligence.WakeByName)StopWake();Save();});
+            add(accessibility,settings.Intelligence.ContinuousVoice?"Desactivar conversación continua":"Activar conversación continua",()=>{settings.Intelligence.ContinuousVoice=!settings.Intelligence.ContinuousVoice;Save();});
+            add(accessibility,"Iniciar dictado",()=>{if(!floatingActive && capture==null && transcription==null && !speaking && !busyConversation){floatingActive=true;dialogue.Begin("voz",null);BeginDictation();}});
+            add(accessibility,"Dictado y permisos",()=>OpenPanel(ComputerTab));
+            add(accessibility,"Mostrar números",()=>ShowNumbers(false));
+            add(accessibility,"Control visual y permisos",()=>OpenPanel(VisionTab));
+            add(accessibility,"Detener escucha y acciones",EmergencyVoiceStop);
             menu.Closed+=(s,e)=>{if(revealActions!=null)ScheduleFloatingActions();};
             menu.IsOpen=true;
         }

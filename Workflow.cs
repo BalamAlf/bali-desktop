@@ -194,6 +194,11 @@ namespace BaliDesktop
         {
             error=null;
             var clean=Normalize(text);
+            if(clean=="abre mi carpeta de proyectos"){
+                var path=folder("proyectos");
+                if(path==null){error="Necesito una sola carpeta autorizada con el nombre Proyectos.";return null;}
+                var directory=Make("Abrir carpeta de proyectos",WorkflowTool.Folder);directory.Steps[0].Target=path;return directory;
+            }
             switch(clean)
             {
                 case "revisa el estado de mi computadora":case "revisa el estado de mi equipo":case "diagnostico del equipo":

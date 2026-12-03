@@ -93,7 +93,12 @@ namespace BaliDesktop
         }
         void FloatingTick(double now)
         {
-            WakeTick(now);
+            WakeTick(now);NumbersTick(now);
+            if(pendingField!=null && (!ComputerAwaiting || VisualWindows.GetForegroundWindow()!=pendingField.Window.Handle)){
+                pendingField=null;computerPending=null;computerSummary="La propuesta de inserción venció o cambió el foco. Borrador conservado.";
+                if(refreshComputer!=null)refreshComputer();
+            }
+            if(handsFreeValidation && floatingRearm>0)floatingRearm=0;
             if(floatingRearm>0 && now>=floatingRearm)
             {
                 floatingRearm=0;
@@ -106,6 +111,7 @@ namespace BaliDesktop
                 else EndFloating();
             }
             if(floatingDetector==null || capture==null) return;
+            CheckDictationField(now);
             if(DictationFocusLost)
             {
                 StopComputer(false);EndFloating();StopListening();
@@ -155,7 +161,7 @@ namespace BaliDesktop
             else EndFloating();
         }
         bool ContinueVoice()
-        {return listenOnce || settings.Intelligence.ContinuousVoice || ComputerContinuation || VisualAwaitsReply() || DesktopAwaitsAnswer() || WorkflowAwaitsAnswer() || AgentAwaitsClarification || spokenQuestion.Active(clock.Elapsed.TotalSeconds) ||
+        {return numberOverlay!=null || listenOnce || settings.Intelligence.ContinuousVoice || ComputerContinuation || VisualAwaitsReply() || DesktopAwaitsAnswer() || WorkflowAwaitsAnswer() || AgentAwaitsClarification || spokenQuestion.Active(clock.Elapsed.TotalSeconds) ||
             toolsRouter.AwaitsTime("voz",DateTime.Now) || toolsRouter.AwaitsApproval("voz",DateTime.Now);}
         void RouteFloating(string recognized)
         {

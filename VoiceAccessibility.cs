@@ -12,7 +12,9 @@ namespace BaliDesktop
         SpeechRecognitionEngine wake;
         Popup wakeIndicator;
         bool listenOnce;
-        double wakeAfter;
+        double wakeAfter,wakeDesktopCheck,wakeHealthyAt;
+        bool wakeInteractive=true,wakeSystemPaused;
+        int wakeFailures;
         internal static readonly string[] AccessibilityCommands={"activa el modo concentrado","consulta mi API autorizada","activa la conversación continua","desactiva la conversación continua",
             "habla más despacio","habla más rápido","sube el volumen","baja el volumen","termina la conversación",
             "deja de escuchar","desactiva la escucha permanente","abre mis conexiones","abre Bali Life","abre el manual",
@@ -41,9 +43,29 @@ namespace BaliDesktop
             StopWake();CancelDialogue("voz");CancelConversation();
             if(workflowCancellation!=null)workflowCancellation.Cancel();Save();
         }
+        void WakeInterrupted()
+        {
+            StopWake();
+            if(++wakeFailures>=3){settings.Intelligence.WakeByName=false;Save();SetDialogueStatus(null,"Se detuvo la activación después de tres fallos de audio. Revisa el micrófono y vuelve a activarla.");wakeFailures=0;return;}
+            wakeAfter=clock.Elapsed.TotalSeconds+5*wakeFailures;SetDialogueStatus(null,"Windows interrumpió la entrada. Bali volverá a intentar la activación local.");
+        }
+        void WakePowerChanged(object sender,Microsoft.Win32.PowerModeChangedEventArgs e)
+        {
+            if(e.Mode==Microsoft.Win32.PowerModes.Suspend || e.Mode==Microsoft.Win32.PowerModes.Resume)
+                Dispatcher.BeginInvoke(new Action(()=>ApplyWakePower(e.Mode==Microsoft.Win32.PowerModes.Suspend)));
+        }
+        void ApplyWakePower(bool suspend)
+        {
+            if(closing)return;
+            wakeSystemPaused=suspend;wakeDesktopCheck=0;wakeFailures=0;StopWake();
+            if(suspend && (floatingActive || capture!=null || transcription!=null))CancelConversation();
+        }
         void WakeTick(double now)
         {
-            if(!settings.Intelligence.WakeByName || closing)return;
+            if(!settings.Intelligence.WakeByName || closing || wakeSystemPaused)return;
+            if(now>=wakeDesktopCheck){wakeDesktopCheck=now+1;wakeInteractive=VisualWindows.Interactive();}
+            if(!wakeInteractive){if(wake!=null)StopWake();return;}
+            if(wake!=null && now>=wakeHealthyAt)wakeFailures=0;
             if(pet==null || !pet.IsVisible){if(wake!=null)StopWake();return;}
             if(floatingActive || capture!=null || transcription!=null || speaking || speechPending || busyConversation)
             {if(wake!=null)StopWake();wakeAfter=now+1;return;}
@@ -60,13 +82,14 @@ namespace BaliDesktop
                         SpeakFloatingNotice("Te escucho.");
                     }));
                 };
-                engine.SetInputToDefaultAudioDevice();
+                engine.RecognizeCompleted+=(s,e)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closing && wake==engine && settings.Intelligence.WakeByName)WakeInterrupted();}));
+                engine.SetInputToDefaultAudioDevice();wakeHealthyAt=now+15;
                 var stop=new Button{Content="Escuchando «Bali» · Detener",Padding=new Thickness(5)};
                 stop.Click+=(s,e)=>EmergencyVoiceStop();
                 wakeIndicator=new Popup{PlacementTarget=pet,Placement=PlacementMode.Bottom,Child=stop,StaysOpen=true};
                 wakeIndicator.IsOpen=true;engine.RecognizeAsync(RecognizeMode.Multiple);
             }
-            catch(Exception){StopWake();settings.Intelligence.WakeByName=false;Save();SetDialogueStatus(null,"Activación deshabilitada. Revisa el reconocedor español y el micrófono predeterminado de Windows.");}
+            catch(Exception){WakeInterrupted();}
         }
         bool VoicePreference(string text)
         {
@@ -86,6 +109,9 @@ namespace BaliDesktop
                 case "muestrame las skills":SpeakFloatingNotice(String.Join(", ",Skills().Where(x=>x.Enabled).Select(x=>x.Name).DefaultIfEmpty("No hay skills activas.")));return true;
                 case "abre mis conexiones":OpenPanel(ConnectionsTab);break;
                 case "abre bali life":OpenPetLife();break;
+                case "abre el documento seleccionado":
+                    if(reading==null || !toolsRouter.Allowed("documentos")){SpeakFloatingNotice("Necesito un documento seleccionado en Bali y permiso de lectura.");return true;}
+                    OpenPanel(AgendaTab+2);SpeakFloatingNotice("Documento seleccionado en Bali: "+reading.Name);return true;
                 case "abre el manual":OpenUserManual();break;
                 case "repite":SpeakFloatingNotice(String.IsNullOrWhiteSpace(lastSpoken)?"Todavía no hay respuesta para repetir.":lastSpoken);return true;
                 case "continua":listenOnce=true;SpeakFloatingNotice("Te escucho.");return true;

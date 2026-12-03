@@ -208,11 +208,14 @@ namespace BaliDesktop
                 case 4:
                     Capture(petMenu,"menu-contextual.png");
                     var entries=petMenu.Items.OfType<MenuItem>().ToArray();
-                    ExperienceResult(entries.Length==6 && entries.All(x=>x.Icon!=null && x.ActualHeight==entries[0].ActualHeight && x.ActualWidth==entries[0].ActualWidth),"Seis destinos alineados con icono y filas iguales");
+                    ExperienceResult(entries.Length==Sections.Length+1 && entries.Last().Header.ToString()=="Accesibilidad por voz" && entries.All(x=>x.Icon!=null && x.ActualHeight==entries[0].ActualHeight && x.ActualWidth==entries[0].ActualWidth),"Destinos y acceso a voz alineados con icono y filas iguales");
                     entries[0].IsSubmenuOpen=true;petMenu.UpdateLayout();
                     var popup=entries[0].Template.FindName("PART_Popup",entries[0]) as System.Windows.Controls.Primitives.Popup;
                     if(popup!=null && popup.Child!=null){popup.Child.UpdateLayout();Capture((FrameworkElement)popup.Child,"submenu-conversar.png");}
                     ExperienceResult(popup!=null && popup.IsOpen && entries[0].Items.Count>=2,"Conversar despliega sus acciones");
+                    entries[0].IsSubmenuOpen=false;entries.Last().IsSubmenuOpen=true;petMenu.UpdateLayout();
+                    var accessPopup=entries.Last().Template.FindName("PART_Popup",entries.Last()) as System.Windows.Controls.Primitives.Popup;
+                    if(accessPopup!=null && accessPopup.Child!=null){accessPopup.Child.UpdateLayout();Capture((FrameworkElement)accessPopup.Child,"acceso-manos-libres.png");}
                     petMenu.IsOpen=false;
                     settings.Experience.KeepChat=true;
                     OpenCompactChat();

@@ -59,6 +59,11 @@ namespace BaliDesktop
         {
             try
             {
+                if(args.Length==2 && args[0]=="--handsfree-audio")return SpeechBenchmark.HandsFree(args[1]);
+                if(args.Length==2 && args[0]=="--edge-editor-check")return Tests.EdgeEditorCheck(args[1]);
+                if(args.Length==2 && args[0]=="--numbers-check")return Tests.NumbersCheck(args[1]);
+                if(args.Length==2 && args[0]=="--word-editor-check")return Tests.WordEditorCheck(args[1]);
+                if(args.Length==2 && args[0]=="--codex-editor-check")return Tests.CodexEditorCheck(args[1]);
                 if(args.Length==2 && args[0]=="--wake-audio")return Tests.WakeAudio(args[1]);
                 if (args.Length > 0 && args[0] == "--test") return Tests.Run(args[1]);
                 if (args.Length > 0 && args[0] == "--probe") return Tests.Probe(args[1]);
@@ -87,13 +92,15 @@ namespace BaliDesktop
                 bool petCheck=args.Length>1 && (args[0]=="--bali-life-check" || args[0]=="--bali-life-restore" || args[0]=="--bali-life-layout" || args[0]=="--room-study-check" || args[0]=="--room-mouse-check");
                 bool liveCheck=args.Length==2 && args[0]=="--deepseek-live-once";
                 bool connectedCheck=args.Length>1 && (args[0]=="--connected-check" || args[0]=="--connected-restart" || args[0]=="--connected-ui");
-                bool validate = connectedCheck || liveCheck || petCheck || args.Length > 1 && (args[0] == "--validate" || args[0] == "--restart-test" || args[0]=="--agent-check" || args[0]=="--voice-ui-check" || args[0]=="--lips-check" || args[0]=="--floating-check" || args[0]=="--personal-check" || args[0]=="--workflow-check" || args[0]=="--experience-check" || args[0]=="--rc1-check" || args[0]=="--smart-check" || args[0]=="--compact-send-check" || args[0]=="--memory-check" || args[0]=="--personal-agent-check" || args[0]=="--initiative-check" || args[0]=="--objective-seed" || args[0]=="--objective-restore");
+                bool handsFree=args.Length==2 && (args[0]=="--handsfree-flow" || args[0]=="--handsfree-codex");
+                bool validate = handsFree || connectedCheck || liveCheck || petCheck || args.Length > 1 && (args[0] == "--validate" || args[0] == "--restart-test" || args[0]=="--agent-check" || args[0]=="--voice-ui-check" || args[0]=="--lips-check" || args[0]=="--floating-check" || args[0]=="--personal-check" || args[0]=="--workflow-check" || args[0]=="--experience-check" || args[0]=="--rc1-check" || args[0]=="--smart-check" || args[0]=="--compact-send-check" || args[0]=="--memory-check" || args[0]=="--personal-agent-check" || args[0]=="--initiative-check" || args[0]=="--objective-seed" || args[0]=="--objective-restore");
                 bool owner;
                 using (var mutex = new Mutex(true,validate && !liveCheck?@"Local\BaliDesktop.Validation":@"Local\BaliDesktop",out owner))
                 {
                     if (!owner && (!validate || liveCheck)) return liveCheck?2:0;
                     string path = validate ? args[1] : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BaliDesktop");
                     var app = new BaliApp(new Store(path));
+                    app.handsFreeValidation=handsFree;app.handsFreeCodex=handsFree && args[0]=="--handsfree-codex";
                     app.floatingValidation=validate && args[0]=="--floating-check";
                     app.workflowValidation=validate && args[0]=="--workflow-check";
                     app.experienceValidation=validate && args[0]=="--experience-check";
@@ -178,10 +185,11 @@ namespace BaliDesktop
             RenderTray();
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += DisplayChanged;
             Microsoft.Win32.SystemEvents.PowerModeChanged += WorkflowPowerChanged;
+            Microsoft.Win32.SystemEvents.PowerModeChanged += WakePowerChanged;
             timer.Tick += Tick;
             timer.Interval = TimeSpan.FromMilliseconds(33);
             timer.Start();
-            store.Log("Bali Desktop 1.17 · desarrollo local");
+            store.Log("Bali Desktop 1.17.1 · desarrollo local");
             if (openLipLab) OpenPanel(LipTab);
             else if (openIntelligence) OpenPanel(IntelligenceTab);
             else if (openAgents) OpenPanel(AgentsTab);
@@ -447,6 +455,7 @@ namespace BaliDesktop
             CancelConversation();
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= DisplayChanged;
             Microsoft.Win32.SystemEvents.PowerModeChanged -= WorkflowPowerChanged;
+            Microsoft.Win32.SystemEvents.PowerModeChanged -= WakePowerChanged;
             if(memoryBook!=null && settings!=null && EffectiveMemory==2 && !privateMemorySession)
             {
                 try{memoryBook.Flush();}

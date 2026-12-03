@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Serialization;
@@ -18,6 +18,9 @@ namespace BaliDesktop
         public static VisualIntent Parse(string phrase)
         {
             string text=Normalize(phrase);
+            string plain=DesktopCatalog.Normalize(text);
+            if(plain=="muestrame las aplicaciones abiertas")return VisualIntent.List;
+            if(new[]{"que aparece en esta ventana","que opciones tengo","que botones puedo utilizar","que error muestra visual studio","que esta mostrando codex","lee el texto seleccionado"}.Contains(plain))return VisualIntent.Observe;
             if(Regex.IsMatch(text,@"^(?:qu[eé] (?:tengo abierto|ventanas tengo abiertas)|lista (?:las )?ventanas|qu[eé] ventanas (?:est[aá]n |tengo )?abiertas)$"))return VisualIntent.List;
             if(Regex.IsMatch(text,@"^(?:(?:ya hice el cambio)[, ]+)?(?:revisa|analiza|lee) (?:nuevamente|de nuevo|otra vez)$"))return VisualIntent.Refresh;
             if(Regex.IsMatch(text,@"^(?:y )?(?:c[oó]mo (?:puedo )?(?:solucionarlo|resolverlo)|qu[eé] significa este mensaje|explica el mensaje anterior)$"))return VisualIntent.Follow;
@@ -108,6 +111,11 @@ namespace BaliDesktop
         {
             var text=context.Text??"";
             if(context.Protected)return "Esta ventana contiene un campo protegido. Detuve el análisis.";
+            string question=DesktopCatalog.Normalize(request);
+            if(question=="que opciones tengo" || question=="que botones puedo utilizar"){
+                var choices=context.Elements.Where(x=>x.Enabled && x.Source=="UI Automation" && (x.Kind=="Button" || question=="que opciones tengo" && (x.Kind=="MenuItem" || x.Kind=="TabItem"))).Take(8).Select(x=>x.Name).ToArray();
+                return choices.Length==0?"No pude identificar opciones disponibles.":"Controles visibles según Windows: "+String.Join(", ",choices)+".";
+            }
             string observed=text.Split('\n').FirstOrDefault(x=>Regex.IsMatch(x,@"(?i)\b(?:error|exception|excepci[oó]n|fall[oó]|CS\d{4}|BC\d{4})\b"));
             string result;
             if(observed!=null && Regex.IsMatch(request,@"(?i)error|solucion|explica"))

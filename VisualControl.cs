@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -165,8 +165,41 @@ namespace BaliDesktop
             {VisualReply("No tengo un contexto visual vigente. Pídeme revisar la ventana.",floating);return true;}
             var target=VisualTarget();
             if(target==null){VisualReply("No hay una ventana disponible para analizar. Vuelve a la aplicación y prueba otra vez.",floating);return true;}
+            var name=DesktopCatalog.Normalize(text);
+            if(name=="que esta mostrando codex" && !DictationWriter.IsCodex(target) || name=="que error muestra visual studio" && !target.App.Equals("devenv",StringComparison.OrdinalIgnoreCase)){
+                VisualReply("La ventana activa no corresponde a la aplicación solicitada.",floating);return true;}
+            if(name=="lee el texto seleccionado"){ReadSelection(target,floating);return true;}
             BeginVisual(target,"ventana",Rectangle.Empty,false,false,text,floating,again,null,resources);
             return true;
+        }
+        async void ReadSelection(VisualWindow target,bool spoken)
+        {
+            if(!visualSettings.Accessible || visualWork!=null || ComputerActions.Restricted(target) || VisualWindows.Excluded(target,visualSettings.Exclusions)){
+                VisualReply("Necesito permiso de lectura accesible y una ventana disponible.",spoken);return;}
+            var cancel=new CancellationTokenSource(TimeSpan.FromSeconds(5));visualWork=cancel;
+            try{
+                var result=await Task.Run(()=>ReadSelectionLocal(target,cancel.Token),cancel.Token);
+                if(!cancel.IsCancellationRequested && visualSettings.Enabled && visualSettings.Accessible && toolsRouter.Allowed("vision-local") &&
+                    VisualWindows.GetForegroundWindow()==target.Handle && !VisualWindows.Excluded(target,visualSettings.Exclusions))VisualReply(result,spoken);
+            }catch(Exception){if(!cancel.IsCancellationRequested)VisualReply("Windows no entregó una selección verificable.",spoken);}
+            finally{visualWork=null;cancel.Dispose();}
+        }
+        internal static string ReadSelectionLocal(VisualWindow w,CancellationToken token)
+        {
+            if(!VisualWindows.Interactive() || VisualWindows.GetForegroundWindow()!=w.Handle || !w.Same(VisualWindows.Inspect(w.Handle)) || ComputerActions.Restricted(w))return "La ventana cambió.";
+            var field=System.Windows.Automation.AutomationElement.FocusedElement;
+            if(field==null || field.Current.ProcessId!=w.ProcessId || field.Current.IsPassword || field.Current.IsOffscreen)return "El campo no está disponible.";
+            var read=VisualAccessibility.Read(w,token);
+            if(read.Incomplete || read.Password || read.Modal || VisualText.HasSensitiveContent(read.Text))return "Detuve la lectura para proteger el contenido.";
+            object pattern;
+            if(!field.TryGetCurrentPattern(System.Windows.Automation.TextPattern.Pattern,out pattern))return "Este campo no expone el texto seleccionado.";
+            var selections=((System.Windows.Automation.TextPattern)pattern).GetSelection();
+            if(selections.Length!=1)return "Necesito una sola selección.";
+            var value=selections[0].GetText(1201);
+            if(value.Length>1200 || String.IsNullOrWhiteSpace(value) || VisualText.HasSensitiveContent(value) || MemoryBook.LooksSensitive(value))return "La selección está vacía, es sensible o excede el límite.";
+            token.ThrowIfCancellationRequested();
+            return VisualWindows.GetForegroundWindow()==w.Handle && field.GetRuntimeId().SequenceEqual(System.Windows.Automation.AutomationElement.FocusedElement.GetRuntimeId())?
+                "Texto seleccionado: "+value:"El foco cambió.";
         }
         async void BeginVisual(VisualWindow target,string scope,Rectangle area,bool captureImage,bool preview,string request,bool floating,bool compare,Action<string> report,bool resources=false)
         {

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -177,6 +177,26 @@ namespace BaliDesktop
                 }
             }
             return 0;
+        }
+        public static int HandsFree(string folder)
+        {
+            Directory.CreateDirectory(folder);bool all=true;
+            using(var log=File.CreateText(Path.Combine(folder,"audio-manos-libres.txt")))
+            using(var synth=new SpeechSynthesizer())
+            using(var voice=new Voice()){
+                synth.SelectVoice(synth.GetInstalledVoices().First(v=>v.Enabled && v.VoiceInfo.Name.Contains("Helena")).VoiceInfo.Name);
+                var engine=new WindowsRecognizer(voice);
+                var phrases=new[]{"Inicia dictado en Codex","Muestra números","Selecciona el número tres","Ve al principio","Modo técnico","Término ese cu ele","Léelo","Inserta el texto","Cancela el dictado"};
+                for(int i=0;i<phrases.Length;i++){
+                    var pcm=Speak(synth,phrases[i]);using(var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(12))){
+                        var result=i<4?engine.Recognize(pcm,true,timeout.Token).GetAwaiter().GetResult():engine.Dictate(pcm,timeout.Token).GetAwaiter().GetResult();
+                        string actual=DesktopCatalog.Normalize(VisualSpeech.Normalize(result.Text??""));
+                        bool ok=actual==DesktopCatalog.Normalize(phrases[i]);all&=ok;
+                        log.WriteLine("{0} · {1} → {2} · {3:0.00} s",ok?"PASS":"DIFERENCIA",phrases[i],result.Text,result.DecodeSeconds);
+                    }
+                }
+            }
+            return all?0:1;
         }
         static byte[] Speak(SpeechSynthesizer synth,string text)
         {

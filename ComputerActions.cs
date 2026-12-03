@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -10,7 +10,7 @@ using Forms=System.Windows.Forms;
 
 namespace BaliDesktop
 {
-    enum ComputerVerb { None, Activate, Previous, Minimize, Maximize, Restore, Left, Right, ScrollDown, ScrollUp, Select, Expand, Collapse, Invoke, Dictate }
+    enum ComputerVerb { None, Activate, Previous, Minimize, Maximize, Restore, Left, Right, ScrollDown, ScrollUp, Select, Expand, Collapse, Invoke, Dictate, NextTab, PreviousTab, NewTab, ScrollTop }
     enum ComputerStatus { Verified, Requested, Blocked, Cancelled, Failed }
     sealed class ComputerRequest
     {
@@ -24,8 +24,12 @@ namespace BaliDesktop
                 return new ComputerRequest();
             if(Regex.IsMatch(plain,@"^(?:cambia(?: a)?|regresa a|vuelve a) la (?:ventana|aplicacion) anterior$"))
                 return new ComputerRequest{Verb=ComputerVerb.Previous};
-            if(Regex.IsMatch(plain,@"^(?:escribe lo siguiente|inicia (?:el )?dictado|modo dictado)$"))
+            if(Regex.IsMatch(plain,@"^(?:escribe lo siguiente|inicia (?:el )?dictado(?: en codex)?|reanuda el dictado|modo dictado)$"))
                 return new ComputerRequest{Verb=ComputerVerb.Dictate};
+            if(plain=="cambia de pestana" || plain=="siguiente pestana")return new ComputerRequest{Verb=ComputerVerb.NextTab};
+            if(plain=="regresa a la pestana anterior" || plain=="pestana anterior")return new ComputerRequest{Verb=ComputerVerb.PreviousTab};
+            if(plain=="abre una pestana nueva" || plain=="abre una nueva pestana")return new ComputerRequest{Verb=ComputerVerb.NewTab};
+            if(plain=="ve al principio" || plain=="sube al principio")return new ComputerRequest{Verb=ComputerVerb.ScrollTop};
             if(Regex.IsMatch(plain,@"^abre (?:la |el )?(?:(?:primera|segunda|tercera) (?:opcion|pestana)|pestana .+)$"))
                 return new ComputerRequest{Verb=ComputerVerb.Select,Target=text.Substring(5)};
             if(Regex.IsMatch(plain,@"^(?:desplazate|desplaza|desplazamiento|baja|sube)(?: (?:hacia )?(arriba|abajo))?$"))
@@ -146,8 +150,9 @@ namespace BaliDesktop
             var elements=Elements(window,cancel);
             if(elements.Any(e=>e.Current.ProcessId==window.ProcessId && !e.Current.IsOffscreen && e.Current.IsPassword))
                 return ComputerResult.Block("La ventana contiene campos protegidos.");
-            if(verb==ComputerVerb.ScrollDown || verb==ComputerVerb.ScrollUp)
-                return Scroll(window,elements,verb==ComputerVerb.ScrollDown,exclusions,cancel);
+            if(verb==ComputerVerb.NextTab || verb==ComputerVerb.PreviousTab || verb==ComputerVerb.NewTab)return NavigateTabs(window,elements,verb,exclusions,cancel);
+            if(verb==ComputerVerb.ScrollTop || verb==ComputerVerb.ScrollDown || verb==ComputerVerb.ScrollUp)
+                return Scroll(window,elements,verb==ComputerVerb.ScrollDown,exclusions,cancel,verb==ComputerVerb.ScrollTop);
             if(expected==null || expected.Source!="UI Automation")return ComputerResult.Block("El control debe identificarse con UI Automation.");
             var matched=elements.Where(e=>e.Current.ProcessId==window.ProcessId && !e.Current.IsOffscreen && !e.Current.IsPassword && e.Current.IsEnabled &&
                 String.Join(".",e.GetRuntimeId())==expected.Runtime && e.Current.AutomationId==expected.AutomationId && e.Current.Name==expected.Name &&
@@ -174,7 +179,47 @@ namespace BaliDesktop
             }
             return ComputerResult.Block("Solo se admiten pestañas, expansión de menús y desplazamiento verificables. La invocación genérica queda bloqueada.");
         }
-        static ComputerResult Scroll(VisualWindow window,AutomationElement[] elements,bool down,string[] exclusions,CancellationToken token)
+        static bool BrowserChromeElement(AutomationElement element,IntPtr handle)
+        {
+            var node=element;
+            for(int i=0;i<64 && node!=null;i++,node=TreeWalker.RawViewWalker.GetParent(node)){
+                if(node.Current.ControlType==ControlType.Document)return false;
+                if(new IntPtr(node.Current.NativeWindowHandle)==handle)return true;
+            }
+            return false;
+        }
+        static ComputerResult NavigateTabs(VisualWindow window,AutomationElement[] elements,ComputerVerb verb,string[] exclusions,CancellationToken token)
+        {
+            bool browser=BrowserDraft.Browser(window);
+            var tabs=elements.Where(e=>e.Current.ProcessId==window.ProcessId && e.Current.ControlType==ControlType.TabItem && !e.Current.IsOffscreen && e.Current.IsEnabled &&
+                (!browser || BrowserChromeElement(e,window.Handle)) && (bool)e.GetCurrentPropertyValue(AutomationElement.IsSelectionItemPatternAvailableProperty)).ToArray();
+            var current=tabs.Where(e=>((SelectionItemPattern)e.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected).ToArray();
+            if(current.Length!=1 || !Matches(window,exclusions,true))return ComputerResult.Block("No pude identificar una pestaña activa única.");
+            if(verb==ComputerVerb.NewTab){
+                if(!browser || !String.Equals(window.App,"msedge",StringComparison.OrdinalIgnoreCase))return ComputerResult.Block("La apertura de pestañas necesita un control verificado de Edge.");
+                var button=elements.Where(e=>e.Current.ProcessId==window.ProcessId && e.Current.ControlType==ControlType.Button &&
+                    e.Current.ClassName=="EdgeNewTabButton" && e.Current.AutomationId=="view_28" && e.Current.IsEnabled && !e.Current.IsOffscreen && BrowserChromeElement(e,window.Handle)).ToArray();
+                object invoke;if(button.Length!=1 || !button[0].TryGetCurrentPattern(InvokePattern.Pattern,out invoke))return ComputerResult.Block("No encontré el botón nativo de nueva pestaña.");
+                token.ThrowIfCancellationRequested();((InvokePattern)invoke).Invoke();
+                for(int i=0;i<6;i++){
+                    token.ThrowIfCancellationRequested();Thread.Sleep(100);
+                    if(!Matches(window,exclusions,true))break;
+                    var fresh=Elements(window,token).Where(e=>e.Current.ControlType==ControlType.TabItem && BrowserChromeElement(e,window.Handle)).ToArray();
+                    if(fresh.Length>tabs.Length && fresh.Any(e=>!tabs.Any(t=>t.GetRuntimeId().SequenceEqual(e.GetRuntimeId())) &&
+                        (bool)e.GetCurrentPropertyValue(AutomationElement.IsSelectionItemPatternAvailableProperty) &&
+                        ((SelectionItemPattern)e.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected))return new ComputerResult(ComputerStatus.Verified,"Nueva pestaña verificada.");
+                }
+                return new ComputerResult(ComputerStatus.Requested,"Solicité una pestaña nueva. No la abrí otra vez.");
+            }
+            var parent=TreeWalker.ControlViewWalker.GetParent(current[0]);
+            var siblings=tabs.Where(e=>TreeWalker.ControlViewWalker.GetParent(e).GetRuntimeId().SequenceEqual(parent.GetRuntimeId())).ToArray();
+            if(siblings.Length<2)return ComputerResult.Block("Necesito dos pestañas del mismo grupo.");
+            int from=Array.IndexOf(siblings,current[0]);int to=(from+(verb==ComputerVerb.NextTab?1:siblings.Length-1))%siblings.Length;
+            var selected=(SelectionItemPattern)siblings[to].GetCurrentPattern(SelectionItemPattern.Pattern);token.ThrowIfCancellationRequested();
+            if(!Matches(window,exclusions,true))return ComputerResult.Block("La ventana cambió.");selected.Select();
+            return Outcome(selected.Current.IsSelected && Matches(window,exclusions,true),"Verifiqué el cambio de pestaña.");
+        }
+        static ComputerResult Scroll(VisualWindow window,AutomationElement[] elements,bool down,string[] exclusions,CancellationToken token,bool top=false)
         {
             var candidates=new List<ScrollPattern>();
             foreach(var item in elements)
@@ -188,6 +233,7 @@ namespace BaliDesktop
             var control=candidates[0];double before=control.Current.VerticalScrollPercent;
             if(down && before>=99.9 || !down && before<=.1)return new ComputerResult(ComputerStatus.Verified,"El área ya está en el extremo.");
             token.ThrowIfCancellationRequested();
+            if(top){control.SetScrollPercent(ScrollPattern.NoScroll,0);return Outcome(control.Current.VerticalScrollPercent<=.1 && Matches(window,exclusions,true),"Verifiqué el principio del área.");}
             control.Scroll(ScrollAmount.NoAmount,down?ScrollAmount.LargeIncrement:ScrollAmount.LargeDecrement);
             return Outcome(Math.Abs(before-control.Current.VerticalScrollPercent)>.01 && Matches(window,exclusions,true),"Verifiqué el desplazamiento.");
         }

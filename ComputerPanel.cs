@@ -14,6 +14,7 @@ namespace BaliDesktop
     [DataContract] sealed class ComputerSettings
     {
         [DataMember] public bool Windows, Controls, Dictation;
+        [DataMember] public bool CodexDraft, WordDraft, BrowserDraft;
     }
     sealed partial class BaliToolRouter
     {
@@ -38,8 +39,19 @@ namespace BaliDesktop
         DateTime lastComputerAt;
         DictationDraft dictation;
         DictationTarget dictationTarget;
-        bool dictationActive;
-        double dictationUntil;
+        bool dictationActive, detachedDraft;
+        DictationTarget draftOwner,pendingField;
+        bool DraftAllowed(VisualWindow w){return ComputerAllows("dictado") && (DictationWriter.IsCodex(w)?computerSettings.CodexDraft:WordDictation.Trusted(w)?computerSettings.WordDraft:BrowserDraft.Browser(w)?computerSettings.BrowserDraft:DictationWriter.TrustedEditor(w));}
+        double dictationUntil,checkFieldAt;
+        bool checkingField,fieldLost;
+        async void CheckDictationField(double now)
+        {
+            if(checkingField || !dictationActive || detachedDraft || dictationTarget==null || now<checkFieldAt)return;
+            checkFieldAt=now+.55;var expected=dictationTarget;checkingField=true;
+            try{bool focused=await Task.Run(()=>DictationWriter.SameFocus(expected));
+                if(!focused && dictationTarget==expected)fieldLost=true;
+            }finally{checkingField=false;}
+        }
         Action refreshComputer;
         bool ComputerEnabled
         {get{return computerSettings!=null && (computerSettings.Windows || computerSettings.Controls || computerSettings.Dictation);}}
@@ -48,7 +60,7 @@ namespace BaliDesktop
         bool ComputerContinuation
         {get{return ComputerAwaiting || dictationActive && clock.Elapsed.TotalSeconds<dictationUntil;}}
         bool DictationFocusLost
-        {get{return dictationActive && (dictationTarget==null || VisualWindows.GetForegroundWindow()!=dictationTarget.Window.Handle ||
+        {get{return dictationActive && (fieldLost || !detachedDraft && (dictationTarget==null || VisualWindows.GetForegroundWindow()!=dictationTarget.Window.Handle) ||
             clock.Elapsed.TotalSeconds>=dictationUntil);}}
         void InitComputer()
         {
@@ -76,9 +88,9 @@ namespace BaliDesktop
         }
         void StopComputer(bool discard)
         {
-            if(computerWork!=null)computerWork.Cancel();
-            computerPending=null;dictationActive=false;dictationTarget=null;
-            if(discard)dictation=null;
+            HideNumbers();if(computerWork!=null)computerWork.Cancel();
+            pendingField=null;computerPending=null;dictationActive=false;detachedDraft=false;dictationTarget=null;
+            if(discard){dictation=null;draftOwner=null;}
             if(refreshComputer!=null)refreshComputer();
         }
         void ReportComputer(string message,bool spoken)
@@ -90,7 +102,7 @@ namespace BaliDesktop
         }
         void AskComputer(string tool,string prompt,Func<CancellationToken,ComputerResult> action)
         {
-            computerPending=action;computerPendingTool=tool;computerUntil=DateTime.UtcNow.AddSeconds(35);
+            pendingField=null;computerPending=action;computerPendingTool=tool;computerUntil=DateTime.UtcNow.AddSeconds(35);
             ReportComputer(prompt+" Di sí o no.",true);
         }
         bool ComputerAllows(string tool)
@@ -116,7 +128,7 @@ namespace BaliDesktop
             catch(Exception){result=new ComputerResult(ComputerStatus.Failed,"Windows no devolvió un resultado verificable. No repetí la acción.");}
             finally{computerWork=null;owned.Dispose();life.ReleaseVisualCue();}
             toolsRouter.Audit(tool,origin,confirmed?"confirmada":"autorizada",result.Status+" · "+clock.ElapsedMilliseconds+" ms");
-            if(tool=="dictado" && result.Status==ComputerStatus.Verified){dictation=null;dictationTarget=null;}
+            if(tool=="dictado" && result.Status==ComputerStatus.Verified){dictation=null;dictationTarget=null;draftOwner=null;}
             ReportComputer(result.Message,speakingTurn);
         }
         bool TryComputer(string text,bool fromVoice)
@@ -125,18 +137,44 @@ namespace BaliDesktop
             if(fromVoice && ComputerAwaiting)
             {
                 var yes=SpokenQuestion.DesktopAnswer(text);
+                if(pendingField!=null && !DictationWriter.SameFocus(pendingField)){
+                    pendingField=null;computerPending=null;ReportComputer("El foco cambió. Conservé el borrador y cancelé la inserción.",true);return true;}
                 if(yes==SpokenReply.No || yes==SpokenReply.Cancel)
                 {computerPending=null;ReportComputer("Acción cancelada.",true);return true;}
                 if(yes==SpokenReply.Yes)
                 {
                     if(lastSpeech==null || lastSpeech.NeedsReview || lastSpeech.Confidence.GetValueOrDefault()<.72)
                     {ReportComputer("No pude confirmar. Di sí, no o cancela.",true);return true;}
-                    var pending=computerPending;var tool=computerPendingTool;computerPending=null;
+                    var pending=computerPending;var tool=computerPendingTool;pendingField=null;computerPending=null;
                     RunComputer(tool,"voz",tool+"|confirmada",pending,true);return true;
                 }
                 computerPending=null;
             }
             var normalized=DesktopCatalog.Normalize(VisualSpeech.Normalize(text));
+            if(normalized=="descarta el borrador"){StopComputer(true);ReportComputer("Borrador descartado.",fromVoice);return true;}
+            bool localDraftRequest=normalized=="prepara un borrador local" || Regex.IsMatch(normalized,@"^(?:inicia dictado en|prepara un borrador para) (?:outlook|visual studio(?: code)?|chatgpt|el navegador)$");
+            if(localDraftRequest || normalized=="recupera el borrador"){
+                if(!fromVoice || !ComputerAllows("dictado")){ReportComputer("Necesito el permiso de dictado y un turno de voz.",fromVoice);return true;}
+                if(normalized=="recupera el borrador" && dictation==null){ReportComputer("No hay un borrador pendiente.",true);return true;}
+                if(localDraftRequest && dictation!=null && dictation.Text.Length>0){ReportComputer("Quedó un borrador. Di recupera el borrador o descarta el borrador.",true);return true;}
+                if(localDraftRequest){dictation=new DictationDraft();draftOwner=null;}
+                fieldLost=false;detachedDraft=true;dictationActive=true;dictationTarget=null;dictationUntil=clock.Elapsed.TotalSeconds+120;
+                ReportComputer("Borrador local. Puedes dictar, corregir, leer o copiar.",true);return true;
+            }
+            if(normalized=="abre el borrador de edge" || normalized=="abre el borrador de chrome"){
+                string exe=normalized.EndsWith("edge")?"msedge.exe":"chrome.exe";
+                var app=VisibleDesktopApps().FirstOrDefault(a=>BrowserDraft.SupportedPath(a.Path) && Path.GetFileName(a.Path).Equals(exe,StringComparison.OrdinalIgnoreCase) && Permission(a)!=null && !Permission(a).Excluded);
+                if(!fromVoice || app==null || !computerSettings.BrowserDraft || !ComputerAllows("dictado") || !toolsRouter.Allowed("abrir-catalogo")){ReportComputer("Autoriza el navegador en Aplicaciones y el dictado en Control de escritorio.",fromVoice);return true;}
+                AskComputer("dictado","¿Abro el borrador local en "+app.Name+"?",t=>{
+                    var grant=Dispatcher.Invoke(()=>toolsRouter.Allowed("abrir-catalogo")?Permission(app):null);
+                    if(grant==null || grant.Excluded || String.IsNullOrEmpty(grant.Hash) || DesktopCatalog.Fingerprint(app.Path)!=grant.Hash || !BrowserDraft.Intact())
+                        return ComputerResult.Block("La página o la autorización del navegador cambió.");
+                    t.ThrowIfCancellationRequested();
+                    using(Process.Start(new ProcessStartInfo(app.Path,new Uri(BrowserDraft.Page).AbsoluteUri){UseShellExecute=false})){}
+                    return new ComputerResult(ComputerStatus.Requested,"Solicité abrir el borrador local. Cuando aparezca di inicia dictado.");
+                });return true;
+            }
+            if(RouteNumbers(normalized,fromVoice))return true;
             if(normalized=="deten el control" || normalized=="cancela el control")
             {StopComputer(false);ReportComputer("Control detenido.",fromVoice);return true;}
             var request=ComputerRequest.Parse(text);
@@ -146,9 +184,10 @@ namespace BaliDesktop
             if(request.Verb==ComputerVerb.Dictate)
             {
                 if(!fromVoice){ReportComputer("Inicia el dictado desde Bali flotante con Bloc de notas enfocado.",false);return true;}
-                BeginDictation();return true;
+                BeginDictation(normalized.EndsWith("en codex"),normalized=="reanuda el dictado");return true;
             }
-            bool semantic=request.Verb>=ComputerVerb.ScrollDown && request.Verb<=ComputerVerb.Invoke;
+            bool navigation=request.Verb>=ComputerVerb.NextTab;
+            bool semantic=navigation || request.Verb>=ComputerVerb.ScrollDown && request.Verb<=ComputerVerb.Invoke;
             string toolId=semantic?"control-semantico":"control-ventana";
             if(!ComputerAllows(toolId)){ReportComputer("Activa ese permiso en Control de escritorio.",fromVoice);return true;}
             if(request.Verb==ComputerVerb.Invoke)
@@ -168,7 +207,7 @@ namespace BaliDesktop
             }
             if(window==null){ReportComputer("No encontré una ventana válida para esa acción.",fromVoice);return true;}
             VisualElement element=null;
-            if(semantic && request.Verb!=ComputerVerb.ScrollUp && request.Verb!=ComputerVerb.ScrollDown)
+            if(semantic && !navigation && request.Verb!=ComputerVerb.ScrollUp && request.Verb!=ComputerVerb.ScrollDown)
             {
                 if(!HasVisualContext()){ReportComputer("Primero lee la ventana para identificar el control.",fromVoice);return true;}
                 var candidates=VisualResolver.Resolve(visualContext.Elements.Where(x=>x.Source=="UI Automation"),
@@ -193,37 +232,55 @@ namespace BaliDesktop
             else RunComputer(toolId,fromVoice?"voz":TypedOrigin,key,run);
             return true;
         }
-        async void BeginDictation()
+        async void BeginDictation(bool codex=false,bool resume=false)
         {
             if(!ComputerAllows("dictado") || computerWork!=null)
             {ReportComputer("Activa el permiso de dictado en Control de escritorio.",true);return;}
             var target=ComputerTarget();
             var ex=visualSettings.Exclusions.ToArray();
+            if(codex && !computerSettings.CodexDraft){ReportComputer("Autoriza el editor de Codex en Control de escritorio.",true);return;}
+            if(codex && !DictationWriter.IsCodex(target)){
+                if(!ComputerAllows("control-ventana")){ReportComputer("Para activar Codex necesito el permiso de ventanas.",true);return;}
+                var matches=VisualWindows.List(true).Where(w=>DictationWriter.IsCodex(w) && !VisualWindows.Excluded(w,ex)).Take(2).ToArray();
+                if(matches.Length!=1){ReportComputer("Necesito una única ventana visible de Codex.",true);return;}
+                target=matches[0];
+                if(ComputerActions.Window(target,ComputerVerb.Activate,ex,CancellationToken.None).Status!=ComputerStatus.Verified){ReportComputer("No pude activar Codex.",true);return;}
+            }
+            if(!DraftAllowed(target)){ReportComputer("Necesito un editor autorizado en Control de escritorio. También puedes decir prepara un borrador local.",true);return;}
+            if(!resume && dictation!=null && dictation.Text.Length>0){ReportComputer("Conservé el borrador anterior. Di reanuda el dictado o descarta el borrador.",true);return;}
+            if(resume && dictation==null){ReportComputer("No hay un borrador que reanudar.",true);return;}
             var owned=new CancellationTokenSource(TimeSpan.FromSeconds(4));computerWork=owned;
             DictationTarget field=null;
-            try { field=await Task.Run(()=>DictationWriter.Prepare(target,ex),owned.Token); owned.Token.ThrowIfCancellationRequested(); }
+            try { field=await Task.Run(()=>{if(DictationWriter.IsCodex(target) && !DictationWriter.FocusComposer(target,ex))return null;return DictationWriter.Prepare(target,ex);},owned.Token); owned.Token.ThrowIfCancellationRequested(); }
             catch(Exception){}
             finally{computerWork=null;owned.Dispose();}
             if(!floatingActive)return;
-            if(field==null){ReportComputer("Abre Bloc de notas y deja enfocado un campo de texto editable.",true);return;}
-            dictationTarget=field;dictationActive=true;dictation=new DictationDraft();dictationUntil=clock.Elapsed.TotalSeconds+120;
+            if(field==null){ReportComputer("Necesito el editor de Codex, Bloc de notas o un documento vacío de Word sin guardar.",true);return;}
+            if(resume && draftOwner!=null && (!draftOwner.Window.Same(field.Window) || draftOwner.Runtime!=field.Runtime || draftOwner.Original!=field.Original)){
+                ReportComputer("El destino del borrador cambió. Puedes decir recupera el borrador para revisarlo en Bali.",true);return;}
+            fieldLost=false;detachedDraft=false;draftOwner=dictationTarget=field;dictationActive=true;if(!resume)dictation=new DictationDraft();dictationUntil=clock.Elapsed.TotalSeconds+120;
             ReportComputer("Modo dictado. Habla y, cuando acabes, di termina el dictado.",true);
         }
         void HandleDictation(string text)
         {
-            if(clock.Elapsed.TotalSeconds>=dictationUntil || VisualWindows.GetForegroundWindow()!=dictationTarget.Window.Handle)
+            if(clock.Elapsed.TotalSeconds>=dictationUntil || !detachedDraft && (fieldLost || !DictationWriter.SameFocus(dictationTarget)))
             {dictationActive=false;dictationTarget=null;ReportComputer("Se suspendió el dictado. El borrador quedó en Control de escritorio.",true);return;}
             string key=DesktopCatalog.Normalize(VisualSpeech.Normalize(text));
+            if(key=="termina el borrador"){StopComputer(false);ReportComputer("Borrador conservado durante esta sesión.",true);return;}
             if(key=="cancela el dictado" || key=="cancela dictado")
             {StopComputer(true);ReportComputer("Dictado descartado.",true);return;}
-            if(key=="termina el dictado" || key=="finaliza el dictado" || key=="confirma el texto")
+            if(key=="termina el dictado" || key=="finaliza el dictado" || key=="confirma el texto" || key=="inserta el texto")
             {
+                if(detachedDraft){ReportComputer("Este borrador está en Bali. Di copia el borrador o termina el borrador.",true);return;}
                 var target=dictationTarget;var draft=dictation.Text;var ex=visualSettings.Exclusions.ToArray();
                 dictationActive=false;dictationTarget=null;
                 if(String.IsNullOrWhiteSpace(draft)){ReportComputer("El borrador está vacío.",true);return;}
-                AskComputer("dictado","¿Inserto el borrador en Bloc de notas?",t=>DictationWriter.Insert(target,draft,ex,t));
+                AskComputer("dictado","¿Inserto el borrador en "+(DictationWriter.IsCodex(target.Window)?"Codex":WordDictation.Trusted(target.Window)?"Word":BrowserDraft.Browser(target.Window)?"el borrador local del navegador":"Bloc de notas")+"?",t=>Dispatcher.Invoke(()=>DraftAllowed(target.Window))?DictationWriter.Insert(target,draft,ex,t):ComputerResult.Block("El permiso de dictado cambió."));pendingField=target;
                 return;
             }
+            if(key=="selecciona todo el borrador"){dictation.SelectionStart=0;dictation.SelectionLength=dictation.Text.Length;ReportComputer("Borrador seleccionado.",true);return;}
+            if(key=="modo tecnico" || key=="modo literal"){dictation.Technical=key=="modo tecnico";dictation.JoinNext=false;ReportComputer("Modo de dictado cambiado.",true);return;}
+            if(dictation.Technical && dictation.Symbol(key)){ReportComputer("Anotado.",true);return;}
             var correction=Regex.Match(text,@"^cambia\s+([\p{L}\p{N}-]+)\s+por\s+([\p{L}\p{N}-]+)[.!?]?$",RegexOptions.IgnoreCase);
             if(correction.Success)
             {
@@ -232,7 +289,7 @@ namespace BaliDesktop
                 dictation.SelectionStart=hits[0].Index;dictation.SelectionLength=hits[0].Length;
                 ReportComputer(dictation.ReplaceSelection(correction.Groups[2].Value)?"Palabra corregida.":"El borrador excede el límite.",true);return;
             }
-            if(key=="lee lo que escribi"){ReportComputer(String.IsNullOrWhiteSpace(dictation.Text)?"El borrador está vacío.":dictation.Text,true);return;}
+            if(key=="lee lo que escribi" || key=="leelo"){ReportComputer(String.IsNullOrWhiteSpace(dictation.Text)?"El borrador está vacío.":dictation.Text,true);return;}
             if(key=="borra la ultima palabra" || key=="borra la ultima frase")
             {ReportComputer(dictation.RemoveLast(key.EndsWith("frase"))?"Borrado del borrador.":"El borrador está vacío.",true);return;}
             if(key=="corrige la ultima palabra" || key=="selecciona la ultima palabra" || key=="selecciona el ultimo parrafo")
@@ -251,12 +308,14 @@ namespace BaliDesktop
                 catch(Exception){ReportComputer("El portapapeles no está disponible.",true);}
                 return;
             }
+            if(key=="anade un parrafo")key="nuevo parrafo";
             var punctuation=Regex.Replace(key,@"^agrega (?:un |una )?","");
             if(punctuation=="nueva linea" || punctuation=="nuevo parrafo" || punctuation=="punto y aparte" || punctuation=="punto" || punctuation=="coma" || punctuation=="dos puntos")
             {ReportComputer(dictation.Punctuation(punctuation)?"Puntuación agregada.":"Primero dicta texto.",true);return;}
             var replacement=Regex.Match(text,@"^(?:sustituye|reemplaza) (?:por|lo seleccionado por)\s+(.+)$",RegexOptions.IgnoreCase);
             if(replacement.Success && dictation.SelectionLength>0)
             {ReportComputer(dictation.ReplaceSelection(replacement.Groups[1].Value)?"Texto reemplazado en el borrador.":"El borrador excede el límite.",true);return;}
+            if(dictation.Technical)text=DictationDraft.TechnicalTerm(text,desktopConfig.Words);
             if(!dictation.Add(text)){ReportComputer("El borrador alcanzó el límite.",true);return;}
             ReportComputer("Anotado.",true);
         }
@@ -267,7 +326,10 @@ namespace BaliDesktop
             Action save=()=>{StopComputer(false);LocalJson.Write(Path.Combine(store.Folder,"control-interaccion.json"),computerSettings);};
             Toggle(page,"Permitir administrar ventanas",computerSettings.Windows,n=>{computerSettings.Windows=n;save();});
             Toggle(page,"Permitir pestañas, menús y desplazamiento",computerSettings.Controls,n=>{computerSettings.Controls=n;save();});
-            Toggle(page,"Permitir dictado en Bloc de notas",computerSettings.Dictation,n=>{computerSettings.Dictation=n;save();});
+            Toggle(page,"Permitir dictado local y en Bloc de notas",computerSettings.Dictation,n=>{computerSettings.Dictation=n;save();});
+            Toggle(page,"Insertar en el editor vacío de Codex",computerSettings.CodexDraft,n=>{computerSettings.CodexDraft=n;save();});
+            Toggle(page,"Insertar en documentos nuevos de Word",computerSettings.WordDraft,n=>{computerSettings.WordDraft=n;save();});
+            Toggle(page,"Insertar en el borrador local de Edge o Chrome",computerSettings.BrowserDraft,n=>{computerSettings.BrowserDraft=n;save();});
             var state=Label("");page.Children.Add(state);
             var draft=Label("");page.Children.Add(draft);
             var audit=Label("");page.Children.Add(audit);

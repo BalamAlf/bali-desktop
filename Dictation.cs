@@ -13,13 +13,38 @@ namespace BaliDesktop
     {
         public string Text="";
         public int SelectionStart,SelectionLength;
+        public bool Technical,JoinNext;
+        public bool Symbol(string key)
+        {
+            string value;
+            switch(key){
+                case "abre parentesis":value="(";break;case "cierra parentesis":value=")";break;
+                case "comillas":value="\"";break;case "guion":value="-";break;case "guion bajo":value="_";break;
+                case "barra":value="/";break;case "barra inversa":value="\\";break;case "punto":value=".";break;
+                case "dos puntos":value=":";break;case "espacio":value=" ";break;case "nueva linea":value="\n";break;
+                default:return false;
+            }
+            if(SelectionLength==0)SelectionStart=Text.Length;
+            if(!ReplaceSelection(value))return false;JoinNext=true;return true;
+        }
+        public static string TechnicalTerm(string phrase,System.Collections.Generic.IEnumerable<TechnicalWord> vocabulary)
+        {
+            string trimmed=(phrase??"").Trim();
+            if(!trimmed.StartsWith("término ",StringComparison.OrdinalIgnoreCase) && !trimmed.StartsWith("termino ",StringComparison.OrdinalIgnoreCase))return phrase;
+            string term=trimmed.Substring(8).TrimEnd('.','!','?').Trim();
+            var exact=vocabulary.Where(w=>TechnicalSpeech.Valid(w) && String.IsNullOrEmpty(w.Context) && String.Equals(w.Spoken,term,StringComparison.OrdinalIgnoreCase))
+                .Select(w=>w.Written).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            if(exact.Length==1)return exact[0];if(exact.Length>1)return phrase;
+            string normalized=TechnicalSpeech.Normalize("qué es "+term,new TechnicalWord[0]).Substring(7);
+            return new[]{"SQL","VB.NET","ASP.NET","API","JSON","XML","VPN","GitHub","Codex","DeepSeek","Obsidian","ACAF","SQL Server"}.FirstOrDefault(x=>String.Equals(x,normalized,StringComparison.OrdinalIgnoreCase))??phrase;
+        }
         public bool Add(string value)
         {
             if(String.IsNullOrWhiteSpace(value))return false;
             if(SelectionLength>0)return ReplaceSelection(value.Trim());
-            string separator=Text.Length==0 || Char.IsWhiteSpace(Text[Text.Length-1])?"":" ";
+            string separator=Technical && JoinNext || Text.Length==0 || Char.IsWhiteSpace(Text[Text.Length-1])?"":" ";
             if(Text.Length+separator.Length+value.Trim().Length>6000)return false;
-            Text+=separator+value.Trim();return true;
+            Text+=separator+value.Trim();JoinNext=false;return true;
         }
         public bool RemoveLast(bool sentence)
         {
@@ -79,6 +104,34 @@ namespace BaliDesktop
             }
             catch(Exception){return false;}
         }
+        internal static bool IsCodex(VisualWindow target)
+        {
+            if(target==null || !String.Equals(target.App,"ChatGPT",StringComparison.OrdinalIgnoreCase))return false;
+            try{using(var p=Process.GetProcessById(target.ProcessId))
+                return Regex.IsMatch(p.MainModule.FileName,@"(?i)^[A-Z]:\\Program Files\\WindowsApps\\OpenAI\.Codex_[\d.]+_x64__2p2nqsd0c76g0\\app\\ChatGPT\.exe$");}
+            catch(Exception){return false;}
+        }
+        static AutomationElement Composer(VisualWindow target)
+        {
+            var root=AutomationElement.FromHandle(target.Handle);
+            var matches=root.FindAll(TreeScope.Descendants,new AndCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
+                new OrCondition(new PropertyCondition(AutomationElement.ClassNameProperty,"ProseMirror"),new PropertyCondition(AutomationElement.ClassNameProperty,"ProseMirror ProseMirror-focused")))).Cast<AutomationElement>()
+                .Where(e=>e.Current.IsEnabled && !e.Current.IsOffscreen && !e.Current.IsPassword &&
+                    e.Current.ProcessId==target.ProcessId && e.Current.IsKeyboardFocusable).Take(2).ToArray();
+            if(matches.Length!=1)return null;
+            var parent=TreeWalker.RawViewWalker.GetParent(matches[0]);
+            return parent!=null && parent.Current.ProcessId==target.ProcessId && parent.Current.ControlType==ControlType.Group &&
+                (parent.Current.ClassName??"").IndexOf("ComposerLayoutBody-",StringComparison.Ordinal)>=0?matches[0]:null;
+        }
+        internal static bool FocusComposer(VisualWindow target,string[] exclusions)
+        {
+            if(!IsCodex(target) || !VisualWindows.Interactive() || VisualWindows.GetForegroundWindow()!=target.Handle ||
+                VisualWindows.Excluded(target,exclusions) || ComputerActions.Restricted(target))return false;
+            var field=Composer(target);
+            if(field==null)return false;
+            field.SetFocus();return true;
+        }
         static AutomationElement Field(VisualWindow target,string[] excludes)
         {
             if(target==null || !VisualWindows.Interactive() || VisualWindows.GetForegroundWindow()!=target.Handle)return null;
@@ -88,11 +141,26 @@ namespace BaliDesktop
             if(field==null || field.Current.ProcessId!=target.ProcessId || field.Current.IsPassword ||
                 !field.Current.IsEnabled || field.Current.IsOffscreen ||
                 (field.Current.ControlType!=ControlType.Edit && field.Current.ControlType!=ControlType.Document))return null;
+            if(BrowserDraft.Browser(target) && !BrowserDraft.LocalField(target,field))return null;
+            if(IsCodex(target)){
+                var exact=Composer(target);
+                if(exact==null || !exact.GetRuntimeId().SequenceEqual(field.GetRuntimeId()))return null;
+            }
             var walker=TreeWalker.RawViewWalker;
             var parent=field;
-            for(int i=0;i<25 && parent!=null;i++,parent=walker.GetParent(parent))
+            for(int i=0;i<64 && parent!=null;i++,parent=walker.GetParent(parent))
                 if(new IntPtr(parent.Current.NativeWindowHandle)==target.Handle)return field;
             return null;
+        }
+        internal static bool SameFocus(DictationTarget expected)
+        {
+            if(expected==null || VisualWindows.GetForegroundWindow()!=expected.Window.Handle)return false;
+            try{
+                if(WordDictation.Trusted(expected.Window))return WordDictation.SameFocus(expected);
+                var field=AutomationElement.FocusedElement;
+                return field!=null && field.Current.ProcessId==expected.Window.ProcessId && !field.Current.IsPassword &&
+                    field.Current.IsEnabled && !field.Current.IsOffscreen && expected.Runtime==String.Join(".",field.GetRuntimeId());
+            }catch(Exception){return false;}
         }
         static string NativeValue(int native)
         {
@@ -108,7 +176,8 @@ namespace BaliDesktop
         }
         public static DictationTarget Prepare(VisualWindow window,string[] exclusions,bool synthetic=false)
         {
-            if(!synthetic && !TrustedEditor(window))return null;
+            if(WordDictation.Trusted(window))return WordDictation.Prepare(window,exclusions);
+            if(!synthetic && !TrustedEditor(window) && !IsCodex(window) && !BrowserDraft.Browser(window))return null;
             var field=Field(window,exclusions);
             if(field==null)return null;
             object pattern;
@@ -133,12 +202,23 @@ namespace BaliDesktop
             if(current==null || current.Runtime!=target.Runtime || current.NativeHandle!=target.NativeHandle ||
                 current.UsesNative!=target.UsesNative || current.Original!=target.Original)
                 return ComputerResult.Block("Cambió la ventana, el campo o su texto. Conservé el borrador en Bali.");
+            if(WordDictation.Trusted(target.Window)){
+                if(WordDictation.Prepare(target.Window,exclusions,draft,target,cancel)==null)return ComputerResult.Block("Necesito un documento de Word nuevo, vacío y sin guardar, con el mismo foco.");
+                var afterWord=WordDictation.Prepare(target.Window,exclusions);
+                return afterWord!=null && afterWord.Runtime==target.Runtime && afterWord.Original==draft.Replace("\r\n","\n").Replace("\n","\r")+"\r"?
+                    new ComputerResult(ComputerStatus.Verified,"Inserción verificada en Word."):new ComputerResult(ComputerStatus.Requested,"Word recibió la inserción. No pude verificarla.");
+            }
             var focused=Field(target.Window,exclusions);
             if(focused==null || String.Join(".",focused.GetRuntimeId())!=target.Runtime)
                 return ComputerResult.Block("El campo dejó de estar enfocado.");
             cancel.ThrowIfCancellationRequested();
             string appended=(target.Original.Length==0 || Char.IsWhiteSpace(target.Original.Last())?"":" ")+draft;
             string final=target.Original+appended;
+            bool composer=IsCodex(target.Window);
+            if(composer){
+                if(!String.IsNullOrWhiteSpace(target.Original))return ComputerResult.Block("El editor de Codex ya contiene un borrador. Conservé ambos textos.");
+                final=draft;
+            }
             if(target.UsesNative)
             {
                 var h=new IntPtr(target.NativeHandle);
@@ -157,6 +237,16 @@ namespace BaliDesktop
                 var value=(ValuePattern)pattern;
                 if(value.Current.IsReadOnly || value.Current.Value!=target.Original)return ComputerResult.Block("Cambió el contenido del campo.");
                 value.SetValue(final);
+            }
+            if(composer){
+                for(int attempt=0;attempt<12;attempt++){
+                    Thread.Sleep(80);
+                    var verified=Prepare(target.Window,exclusions);
+                    if(verified==null || verified.Runtime!=target.Runtime)break;
+                    var actual=verified.Original.Replace("\r\n","\n");var wanted=final.Replace("\r\n","\n");
+                    if(actual==wanted || actual==wanted+"\n")return new ComputerResult(ComputerStatus.Verified,"Texto insertado en Codex y verificado.");
+                }
+                return new ComputerResult(ComputerStatus.Requested,"La escritura se solicitó una vez y no pude verificarla.");
             }
             var after=Prepare(target.Window,exclusions,synthetic);
             return after!=null && after.Runtime==target.Runtime && after.Original.Replace("\r\n","\n")==final.Replace("\r\n","\n")?
