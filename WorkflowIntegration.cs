@@ -56,7 +56,10 @@ namespace BaliDesktop
             {
                 case WorkflowTool.Open:return desktopApps.Any(a=>a.Id==step.Target && CanUseDesktopApp(a));
                 case WorkflowTool.Folder:return desktopConfig.Folders.Contains(step.Target,StringComparer.OrdinalIgnoreCase) && DesktopPaths.Local(step.Target) && Directory.Exists(step.Target);
-                case WorkflowTool.Connector:return ConnectorAllowed(step.Target) && GetConnectorGrant(step.Target).Scope==step.ConnectorScope;
+                case WorkflowTool.Connector:
+                    var grant=GetConnectorGrant(step.Target);
+                    return ConnectorAllowed(step.Target) && grant.Scope==step.ConnectorScope &&
+                        (step.ConnectorGeneration==null || grant.Generation==step.ConnectorGeneration);
                 case WorkflowTool.Project:case WorkflowTool.ProjectPending:
                     return EffectiveMemory==2 && !privateMemorySession && personal.Data.Projects.Any(p=>!p.Archived && p.Id.ToString("N")==step.Target);
                 case WorkflowTool.PreviousError:return EffectiveMemory==2 && !privateMemorySession && visualSettings.Enabled && HasVisualContext();
@@ -104,7 +107,14 @@ namespace BaliDesktop
         {
             return String.Join(", ",plan.Steps.Select(s=>s.Label+(s.Tool==WorkflowTool.Open?" "+WorkflowAppName(s.Target):
                 s.Tool==WorkflowTool.Folder?" "+Path.GetFileName(s.Target.TrimEnd('\\')):s.Tool==WorkflowTool.Wait?" "+s.Seconds+" segundos":
-                s.Tool==WorkflowTool.Connector?" ("+s.ConnectorScope+")":"")));
+                s.Tool==WorkflowTool.Connector?" ("+DescribeConnectorStep(s)+")":"")));
+        }
+        string DescribeConnectorStep(WorkflowStep step)
+        {
+            IConnectorProvider provider;
+            if(!connectorRegistry.TryGetValue(step.Target,out provider))return "conexión no disponible";
+            var scope=provider.Manifest.Local?"carpetas autorizadas":step.ConnectorScope;
+            return provider.Manifest.Name+" · "+scope+(String.IsNullOrEmpty(step.ConnectorOperation)?"":" · "+step.ConnectorOperation);
         }
         // Confirmation is scoped to this exact plan snapshot and to its originating channel.
         bool WorkflowAwaitsAnswer(string origin="voz")
@@ -192,6 +202,7 @@ namespace BaliDesktop
                 {CloseWorkflowApproval(origin);if(RouteWorkflow(correction,floating))return true;}
                 WorkflowReply("Para confirmar este plan, di sí. Para volver a formularlo, di no.",floating);return true;
             }
+            if(TrySkillRoute(input,origin,floating))return true;
             if(RoutePersonalAgent(input,text,origin,floating))return true;
             if(text=="que estas haciendo" || text=="cuanto te falta" || text=="que salio mal")
             {
@@ -237,11 +248,22 @@ namespace BaliDesktop
             {var development=WorkflowNamed("desarrollo");plan=development==null?ExistingWorkflow("desarrollo"):development.Disabled?null:development.Plan;}
             else if(text=="repite lo que hicimos ayer")
             {var prior=workflows.History.LastOrDefault(r=>r.Plan.Goal==null && r.State==WorkflowState.Complete && r.Ended.ToLocalTime().Date==DateTime.Today.AddDays(-1));if(prior!=null)plan=prior.Plan;}
+            else if(text=="prepara una revision de releases")
+            {
+                var connected=ConnectedStep("github","releases");
+                if(connected==null)error="Autoriza un repositorio en GitHub antes de preparar la rutina.";
+                else{plan=Workflows.Make("Revisión de releases");plan.Steps.Add(connected);}
+            }
             else if(text=="prepara mi resumen del dia")
             {
                 plan=Workflows.Make("Resumen del día",WorkflowTool.Agenda,WorkflowTool.Pending);
-                if(ConnectorAllowed("graph") && new CredentialVault(store.Folder,"graph").Exists)
-                    plan.Steps.Add(new WorkflowStep{Tool=WorkflowTool.Connector,Target="graph",ConnectorScope=GetConnectorGrant("graph").Scope});
+                foreach(var id in new[]{"graph","graph-mail"}){
+                    var permission=GetConnectorGrant(id);
+                    if(permission!=null && permission.IncludeInBriefing && new CredentialVault(store.Folder,id).Exists){
+                        var connected=ConnectedStep(id,permission.Scope=="correo"?"no leidos":"hoy");
+                        if(connected!=null)plan.Steps.Add(connected);
+                    }
+                }
             }
             else if(match.Success && workflows.Level>0)
                 plan=ExistingWorkflow(match.Groups[1].Value)??Workflows.Plan(match.Groups[1].Value,WorkflowApp,WorkflowFolder,out error);
@@ -381,7 +403,7 @@ namespace BaliDesktop
                 SaveWorkflows();
                 workflowResults=await Workflows.Execute(run,run.Plan.Goal==null?workflows.Retries:Math.Min(workflows.Retries,run.Plan.Goal.RetryLimit),step=>
                 {
-                    if(!WorkflowAllowed(step,run.LegacyRoutine))return false;
+                    if(!SkillStillActive(run.Plan) || !WorkflowAllowed(step,run.LegacyRoutine))return false;
                     if(run.Routine==null)return true;
                     var routine=WorkflowNamed(run.Routine);
                     return workflows.Level>=2 && Workflows.Authorized(routine) && routine.Grant==run.Grant;
@@ -456,8 +478,8 @@ namespace BaliDesktop
                 case WorkflowTool.Overdue:
                     return WorkflowOutcome.Ok("Pendientes vencidos: "+personal.Data.Items.Count(x=>x.State=="Activo" && x.Kind=="Pendiente" && x.Date<DateTime.Today)+".");
                 case WorkflowTool.Connector:
-                    var connected=await ReadConnector(step.Target,"","panel",token);
-                    return connected.Success?WorkflowOutcome.Ok(connected.Text):WorkflowOutcome.Stop(connected.Text);
+                    var connected=await ReadConnector(step.Target,step.ConnectorOperation??"","panel",token);
+                    return connected.Success?WorkflowOutcome.Ok(connected.Display):WorkflowOutcome.Stop(connected.Text);
                 case WorkflowTool.Project:case WorkflowTool.ProjectPending:case WorkflowTool.PreviousError:case WorkflowTool.Document:case WorkflowTool.Uptime:
                     return ObserveAgentStep(step);
                 case WorkflowTool.Open:

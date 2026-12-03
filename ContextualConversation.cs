@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -71,7 +71,7 @@ namespace BaliDesktop
         {
             string phrase=Regex.Replace(text.Trim().Trim('¿','¡','?','!',' '),@"^bali[, ]+","",RegexOptions.IgnoreCase);
             string normal=Workflows.Normalize(phrase);
-            if(normal=="recuerda este procedimiento")return false;
+            if(normal=="recuerda este procedimiento" || normal=="guarda esta fuente" || normal=="guarda la ultima fuente")return false;
             if(normal=="no guardes esta conversacion")
             {
                 privateMemorySession=true;forgotten.Clear();lastRecall.Clear();

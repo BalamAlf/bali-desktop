@@ -1,0 +1,12 @@
+﻿{
+  "id": "github-project-review",
+  "name": "Revisión de GitHub",
+  "version": "1.0.0",
+  "author": "Bali Desktop",
+  "description": "Consulta releases, commits e incidencias del repositorio autorizado.",
+  "steps": [
+    "github-releases",
+    "github-commits",
+    "github-incidencias"
+  ]
+}

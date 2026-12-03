@@ -1,0 +1,10 @@
+﻿{
+  "id": "document-finder",
+  "name": "Buscar documentos",
+  "version": "1.0.0",
+  "author": "Bali Desktop",
+  "description": "Recupera texto de una carpeta autorizada de documentos.",
+  "steps": [
+    "documentos"
+  ]
+}

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -13,7 +13,7 @@ namespace BaliDesktop
 {
     sealed class McpDiscoveryConnector:IConnectorProvider
     {
-        const string Version="2025-06-18";
+        const string Version="2025-11-25";
         const string Endpoint="https://api.githubcopilot.com/mcp/readonly";
         readonly Func<HttpMessageHandler> handler;
         public ConnectorManifest Manifest{get;private set;}
@@ -25,11 +25,12 @@ namespace BaliDesktop
         public bool ValidScope(string scope){return scope=="github-readonly";}
         public async Task<ConnectorReply> Read(ConnectorGrant grant,string input,string secret,CancellationToken token)
         {
-            if(!ValidScope(grant.Scope)||String.IsNullOrEmpty(secret))return ConnectorReply.Denied("El servidor MCP requiere un token aprobado.");
+            if(!ValidScope(grant.Scope)||String.IsNullOrEmpty(secret) ||
+                !new[]{"","herramientas","recursos"}.Contains(input??""))return ConnectorReply.Denied("El servidor MCP requiere un token aprobado.");
             using(var client=new HttpClient(handler()))
             {
                 var serializer=new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=12};
-                string session=null;
+                string session=null, negotiated=Version;
                 Func<string,object,int?,Task<IDictionary<string,object>>> request=async (method,args,id)=>
                 {
                     using(var message=new HttpRequestMessage(HttpMethod.Post,Endpoint))
@@ -41,8 +42,8 @@ namespace BaliDesktop
                         message.Headers.Authorization=new AuthenticationHeaderValue("Bearer",secret);
                         message.Headers.Accept.ParseAdd("application/json");
                         message.Headers.Accept.ParseAdd("text/event-stream");
-                        message.Headers.UserAgent.ParseAdd("BaliDesktop/1.10");
-                        if(method!="initialize")message.Headers.Add("MCP-Protocol-Version",Version);
+                        message.Headers.UserAgent.ParseAdd("BaliDesktop/1.16");
+                        if(method!="initialize")message.Headers.Add("MCP-Protocol-Version",negotiated);
                         if(session!=null)message.Headers.Add("Mcp-Session-Id",session);
                         using(var response=await client.SendAsync(message,HttpCompletionOption.ResponseHeadersRead,token).ConfigureAwait(false))
                         {
@@ -69,18 +70,21 @@ namespace BaliDesktop
                     }
                 };
                 var init=await request("initialize",new{protocolVersion=Version,capabilities=new Dictionary<string,object>(),
-                    clientInfo=new{name="Bali Desktop",version="1.10"}},1).ConfigureAwait(false);
+                    clientInfo=new{name="Bali Desktop",version="1.16"}},1).ConfigureAwait(false);
                 object protocol;
-                if(!init.TryGetValue("protocolVersion",out protocol) || !Object.Equals(protocol,Version))
+                if(!init.TryGetValue("protocolVersion",out protocol) || !new[]{Version,"2025-06-18"}.Contains(protocol as string))
                     return ConnectorReply.Denied("El servidor eligió una versión MCP no admitida por este cliente.");
+                negotiated=(string)protocol;
                 await request("notifications/initialized",null,null).ConfigureAwait(false);
-                var list=await request("tools/list",null,2).ConfigureAwait(false);
+                bool resources=input=="recursos";
+                var list=await request(resources?"resources/list":"tools/list",null,2).ConfigureAwait(false);
                 object value;
-                var rows=list.TryGetValue("tools",out value)?value as object[]:null;
+                var rows=list.TryGetValue(resources?"resources":"tools",out value)?value as object[]:null;
                 if(rows==null)return ConnectorReply.Denied("El servidor no devolvió un catálogo de herramientas válido.");
                 var names=rows.Take(30).Select(x=>x as IDictionary<string,object>).Where(x=>x!=null && x.ContainsKey("name"))
                     .Select(x=>x["name"] as string).Where(x=>x!=null && Regex.IsMatch(x,@"^[a-zA-Z0-9_.-]{1,80}$")).ToArray();
-                return new ConnectorReply{Success=true,Text="Herramientas anunciadas: "+String.Join(", ",names)+". La consulta solo descubre herramientas."};
+                return new ConnectorReply{Success=true,Text=(resources?"Recursos":"Herramientas")+" anunciados: "+String.Join(", ",names)+". Catálogo informativo.",
+                    Source="Servidor MCP GitHub de solo lectura · "+negotiated};
             }
         }
     }

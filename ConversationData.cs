@@ -196,6 +196,7 @@ namespace BaliDesktop
     {
         public readonly string Role, Text;
         public readonly bool LocalOnly;
+        internal Action OpenSource;
         public ChatLine(string role,string text,bool localOnly=false) { Role=role; Text=text; LocalOnly=localOnly; }
     }
 

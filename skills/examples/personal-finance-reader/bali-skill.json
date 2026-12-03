@@ -1,0 +1,10 @@
+﻿{
+  "id": "personal-finance-reader",
+  "name": "Consulta financiera",
+  "version": "1.0.0",
+  "author": "Bali Desktop",
+  "description": "Requiere un conector financiero aprobado. Plantilla sin conexión.",
+  "steps": [
+    "finanzas"
+  ]
+}

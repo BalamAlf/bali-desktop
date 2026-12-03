@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -147,6 +147,22 @@ namespace BaliDesktop
             var plan=PersonalAgent.Build(kind,kind=="documento"?"Buscar información en documento seleccionado":input,
                 project==null?Guid.Empty:project.Id,apps,folders,workflows,query);
             if(plan==null){AgentReply(input,"No pude preparar un objetivo compatible con los límites.",floating);return true;}
+            if(kind=="jornada")
+            {
+                foreach(var id in new[]{"graph","graph-mail"}){
+                    var grant=GetConnectorGrant(id);
+                    if(grant==null || !grant.IncludeInBriefing ||
+                        grant.CredentialUntil!=DateTime.MinValue && grant.CredentialUntil<=DateTime.UtcNow ||
+                        !new CredentialVault(store.Folder,id).Exists)continue;
+                    var step=ConnectedStep(id,grant.Scope=="correo"?"no leidos":"hoy");
+                    if(step!=null && plan.Steps.Count<plan.Goal.StepLimit)plan.Steps.Add(step);
+                }
+            }
+            if(kind=="proyecto" && project!=null && project.Name.Length<=120 && !MemoryBook.LooksSensitive(project.Name))
+                foreach(var id in new[]{"obsidian","onedrive"}){
+                    var step=ConnectedStep(id,project.Name);
+                    if(step!=null && plan.Steps.Count<plan.Goal.StepLimit)plan.Steps.Add(step);
+                }
             int missing=apps.Count(x=>x==null)+folders.Count(x=>x==null);
             if(missing>0)plan.Goal.Blockers=missing+" destinos asociados requieren revisión en el catálogo autorizado.";
             else if(kind=="entorno" && apps.Length+folders.Length==0)plan.Goal.Blockers="Este proyecto aún no tiene aplicaciones ni carpetas asociadas.";
@@ -168,7 +184,7 @@ namespace BaliDesktop
         {return (value??"").Split(',').Select(x=>x.Trim()).Where(x=>x.Length>0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();}
 
         static bool LearnableAgent(WorkflowPlan plan)
-        {return plan.Goal==null || plan.Steps.All(x=>x.Tool!=WorkflowTool.PreviousError && x.Tool!=WorkflowTool.Document);}
+        {return plan.SkillId==null && (plan.Goal==null || plan.Steps.All(x=>x.Tool!=WorkflowTool.PreviousError && x.Tool!=WorkflowTool.Document));}
 
         WorkflowOutcome ObserveAgentStep(WorkflowStep step)
         {

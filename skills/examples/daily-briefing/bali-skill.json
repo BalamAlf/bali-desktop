@@ -1,0 +1,13 @@
+﻿{
+  "id": "daily-briefing",
+  "name": "Resumen del día",
+  "version": "1.0.0",
+  "author": "Bali Desktop",
+  "description": "Consulta agenda, pendientes, y conexiones de Outlook y calendario autorizadas para el resumen.",
+  "steps": [
+    "agenda",
+    "pendientes",
+    "calendario",
+    "correo"
+  ]
+}

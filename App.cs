@@ -85,7 +85,8 @@ namespace BaliDesktop
                 if (args.Length > 1 && args[0] == "--pdf-text") return PersonalDocuments.PdfWorker(args[1]);
                 bool petCheck=args.Length>1 && (args[0]=="--bali-life-check" || args[0]=="--bali-life-restore" || args[0]=="--bali-life-layout" || args[0]=="--room-study-check" || args[0]=="--room-mouse-check");
                 bool liveCheck=args.Length==2 && args[0]=="--deepseek-live-once";
-                bool validate = liveCheck || petCheck || args.Length > 1 && (args[0] == "--validate" || args[0] == "--restart-test" || args[0]=="--agent-check" || args[0]=="--voice-ui-check" || args[0]=="--lips-check" || args[0]=="--floating-check" || args[0]=="--personal-check" || args[0]=="--workflow-check" || args[0]=="--experience-check" || args[0]=="--rc1-check" || args[0]=="--smart-check" || args[0]=="--compact-send-check" || args[0]=="--memory-check" || args[0]=="--personal-agent-check" || args[0]=="--initiative-check" || args[0]=="--objective-seed" || args[0]=="--objective-restore");
+                bool connectedCheck=args.Length>1 && (args[0]=="--connected-check" || args[0]=="--connected-restart");
+                bool validate = connectedCheck || liveCheck || petCheck || args.Length > 1 && (args[0] == "--validate" || args[0] == "--restart-test" || args[0]=="--agent-check" || args[0]=="--voice-ui-check" || args[0]=="--lips-check" || args[0]=="--floating-check" || args[0]=="--personal-check" || args[0]=="--workflow-check" || args[0]=="--experience-check" || args[0]=="--rc1-check" || args[0]=="--smart-check" || args[0]=="--compact-send-check" || args[0]=="--memory-check" || args[0]=="--personal-agent-check" || args[0]=="--initiative-check" || args[0]=="--objective-seed" || args[0]=="--objective-restore");
                 bool owner;
                 using (var mutex = new Mutex(true,validate && !liveCheck?@"Local\BaliDesktop.Validation":@"Local\BaliDesktop",out owner))
                 {
@@ -102,6 +103,7 @@ namespace BaliDesktop
                     app.personalAgentValidation=validate && args[0]=="--personal-agent-check";
                     app.initiativeValidation=validate && args[0]=="--initiative-check";
                     if(petCheck)app.petValidation=args[0];
+                    if(connectedCheck)app.connectedValidation=args[0];
                     app.roomStudy=args.Contains("--diorama")?RoomStudy.Diorama:args.Contains("--puerto")?RoomStudy.Puerto:RoomStudy.Taller;
                     app.deepSeekLiveCheck=liveCheck;
                     if(validate && (args[0]=="--objective-seed" || args[0]=="--objective-restore"))app.objectiveValidation=args[0];
@@ -178,7 +180,7 @@ namespace BaliDesktop
             timer.Tick += Tick;
             timer.Interval = TimeSpan.FromMilliseconds(33);
             timer.Start();
-            store.Log("Bali Desktop 1.15 RC1 · inicio local");
+            store.Log("Bali Desktop 1.16 · desarrollo local");
             if (openLipLab) OpenPanel(LipTab);
             else if (openIntelligence) OpenPanel(IntelligenceTab);
             else if (openAgents) OpenPanel(AgentsTab);

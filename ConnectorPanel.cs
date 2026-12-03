@@ -27,8 +27,9 @@ namespace BaliDesktop
         void InitConnections()
         {
             connectorRegistry=new IConnectorProvider[]{new LocalNotesConnector(true),new LocalNotesConnector(false),
-                new RestReadConnector("github","GitHub"),new RestReadConnector("graph","Outlook y calendario"),
-                new RestReadConnector("rest","REST de lectura"),new McpDiscoveryConnector()}.ToDictionary(p=>p.Manifest.Id);
+                new RestReadConnector("github","GitHub"),new RestReadConnector("graph","Calendario Microsoft"),
+                new RestReadConnector("graph-mail","Correo Outlook"),new RestReadConnector("rest","REST de lectura"),
+                new WebReferenceConnector(),new McpDiscoveryConnector()}.ToDictionary(p=>p.Manifest.Id);
             foreach(var provider in connectorRegistry.Values)toolsRouter.RegisterConnector(provider.Manifest);
             connectorFile=Path.Combine(store.Folder,"conexiones.json");
             connectorFence=new ConnectorFence(store.Folder);
@@ -63,6 +64,10 @@ namespace BaliDesktop
             var provider=connectorRegistry[id];
             var permit=GetConnectorGrant(id);
             var tokenVault=new CredentialVault(store.Folder,id);
+            if(permit.CredentialUntil!=DateTime.MinValue && permit.CredentialUntil<=DateTime.UtcNow)
+                return ConnectorReply.Denied("Conexión caducada. Autoriza de nuevo en el Centro de conexiones.");
+            if((id.StartsWith("graph",StringComparison.Ordinal) || id=="mcp") && !tokenVault.Exists)
+                return ConnectorReply.Denied("Requiere autorización delegada del servicio.");
             if(permit.LastCheck.ToUniversalTime().Date!=DateTime.UtcNow.Date)permit.Used=0;
             if(permit.Used>=Math.Max(1,Math.Min(100,permit.Limit)))return ConnectorReply.Denied("La conexión alcanzó su límite diario.");
             permit.Used++;permit.LastCheck=DateTime.UtcNow;permit.Health="Comprobación en curso";
@@ -85,90 +90,100 @@ namespace BaliDesktop
             catch(Exception){result=ConnectorReply.Denied("El servicio no respondió en el formato esperado.");}
             finally {connectorRunning.Remove(id);owned.Dispose();}
             if(GetConnectorGrant(id)==permit)
-            {permit.Health=result.Success?"Lectura verificada":"Lectura bloqueada o fallida";SaveConnections();}
+            {
+                permit.Health=result.Success?"Lectura verificada":result.Text;
+                if(result.Success)permit.VerifiedAt=DateTime.UtcNow;
+                if(!SaveConnections())result=ConnectorReply.Denied("El registro no se pudo guardar. Las conexiones quedan bloqueadas.");
+            }
             toolsRouter.Audit(provider.Manifest.Permission,origin,"lectura",result.Success?"verificada":"bloqueada");
             return result;
         }
-        bool TryConnectorText(string text,bool spoken=false)
-        {
-            var match=System.Text.RegularExpressions.Regex.Match(text,@"^(?:bali[,\s]+)?(?:busca|consulta)\s+en\s+(obsidian|onedrive)\s+(.{2,180})$",
-                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            if(!match.Success)return false;
-            ReportConnectorText(match.Groups[1].Value.ToLowerInvariant(),match.Groups[2].Value,spoken);
-            return true;
-        }
-        async void ReportConnectorText(string id,string query,bool spoken)
-        {
-            SetDialogueStatus(null,"Buscando en la carpeta autorizada…");
-            var origin=spoken?"voz":TypedOrigin;
-            var owner=routedTurn??dialogue.Find(origin);
-            using(var cancellation=new CancellationTokenSource())
-            {
-                if(owner!=null){owner.Own(cancellation,"Conexión de lectura");owner.Phase=DialoguePhase.Executing;}
-                var result=await ReadConnector(id,query,origin,cancellation.Token);
-                if(owner!=null){owner.Release(cancellation);if(owner.Phase!=DialoguePhase.Cancelled)owner.Phase=result.Success?DialoguePhase.Complete:DialoguePhase.Error;}
-                if(cancellation.IsCancellationRequested)return;
-            if(spoken && !floatingActive)return;
-            lastSpoken=result.Text;
-            AddLine("assistant",result.Text,true);RefreshTranscript();SetDialogueStatus(null,result.Text);
-            if(spoken || (origin=="chat"?settings.Experience.CompactResponse!=0:settings.Voice))Play(SpokenQuestion.ForSpeech(result.Text.Length>350?result.Text.Substring(0,350):result.Text));
-            }
-        }
         void BuildConnectionsPage(Panel page)
         {
-            Heading(page,"Conexiones de lectura");
-            var status=Label("");page.Children.Add(status);
+            Heading(page,"Centro de conexiones");
+            page.Children.Add(Label("Elige un servicio y autoriza el alcance. Las lecturas muestran su procedencia."));
+            var cards=new WrapPanel{Margin=new Thickness(0,4,0,9)};page.Children.Add(cards);
+            var editor=(Panel)ContextSection(page,"Configurar conexión").Content;
+            var status=Label("");editor.Children.Add(status);
             var providers=connectorRegistry.Values.OrderBy(x=>x.Manifest.Name).ToArray();
-            var chooser=Choice(page,"Servicio",providers.Select(x=>x.Manifest.Name).ToArray());
-            var scope=Field(page,"Destino autorizado");var scopeLabel=(TextBlock)page.Children[page.Children.Count-2];
-            var operation=Field(page,"Consulta");var operationLabel=(TextBlock)page.Children[page.Children.Count-2];
-            var quota=Field(page,"Límite diario (1 a 100)");var timeout=Field(page,"Tiempo máximo (2 a 20 segundos)");
+            var chooser=Choice(editor,"Servicio",providers.Select(x=>x.Manifest.Name).ToArray());
+            var scope=Field(editor,"Destino autorizado");
+            var operation=Field(editor,"Operación o término");
+            var quota=Field(editor,"Límite diario (1 a 100)");var timeout=Field(editor,"Tiempo máximo (2 a 20 segundos)");
+            var exclusions=Field(editor,"Rutas excluidas, separadas con |");
+            var exclusionsLabel=(FrameworkElement)editor.Children[editor.Children.Count-2];
+            var graphIdentity=new StackPanel();editor.Children.Add(graphIdentity);
+            var clientId=Field(graphIdentity,"Id de aplicación pública propia de Bali Desktop");
+            var authority=Field(graphIdentity,"Tenant de Entra");
+            authority.Text="common";
+            var include=new CheckBox{Content="Incluir en respuestas de agenda o resumen",Foreground=ink,Margin=new Thickness(0,4,0,7)};
+            graphIdentity.Children.Add(include);
             var credential=new PasswordBox{MaxLength=8192,MinHeight=36,Margin=new Thickness(0,5,0,8)};
-            var tokenLabel=Label("Token de lectura");page.Children.Add(tokenLabel);page.Children.Add(credential);
+            var tokenLabel=Label("Token de lectura");editor.Children.Add(tokenLabel);editor.Children.Add(credential);
             System.Windows.Automation.AutomationProperties.SetName(credential,"Token de lectura");
             var text=new TextBox{IsReadOnly=true,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,Height=185,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-            string selectedPath=null,selectedId=null;
+            ConnectorReply last=null;string selectedId=null,selectedGeneration=null;
+            var cardStatuses=new Dictionary<string,TextBlock>();
             Func<IConnectorProvider> selected=()=>chooser.SelectedIndex<0?null:providers[chooser.SelectedIndex];
             Action describe=()=>
             {
                 var item=selected();if(item==null)return;
                 var grant=GetConnectorGrant(item.Manifest.Id);
-                string hint=item.Manifest.Local?"Selecciona una carpeta autorizada.":item.Manifest.Id=="github"?"Repositorio en formato propietario/nombre. Operaciones: incidencias, pull requests, actividad o documentacion.":
-                    item.Manifest.Id=="graph"?"Alcance correo o calendario. Requiere un token delegado de una aplicación autorizada.":item.Manifest.Id=="mcp"?
-                    "Alcance github-readonly. Descubrimiento de herramientas del servidor oficial.":"URL HTTPS de un endpoint de lectura permitido de api.github.com.";
+                foreach(var row in cardStatuses)row.Value.Text=ConnectionState(row.Key);
+                string hint=item.Manifest.Local?"Agrega hasta cinco carpetas locales. Filtros: ext:pdf y desde:AAAA-MM-DD.":
+                    item.Manifest.Id=="github"?"Propietario/nombre. Prueba repositorio, ramas, commits, releases, tags, incidencias, pull requests, readme o archivo RUTA.":
+                    item.Manifest.Id.StartsWith("graph",StringComparison.Ordinal)?"OAuth delegado de una aplicación Entra independiente. Revisa el permiso antes de conectar.":
+                    item.Manifest.Id=="mcp"?"Experimental. Catálogo del servidor GitHub MCP de solo lectura.":
+                    item.Manifest.Id=="web"?"Wikipedia en español. El término se envía a Wikipedia.":"URL HTTPS exacta de un endpoint GitHub aprobado.";
                 if(!connectorWritable){status.Text="Las conexiones están bloqueadas porque el registro no se pudo guardar.";return;}
                 if(grant!=null && !connectorFence.Allows(item.Manifest.Id,grant.Generation))
                 {status.Text="La autorización anterior está revocada. Puedes volver a autorizar este alcance.";return;}
-                status.Text=item.Manifest.Auth+" · "+(grant==null?"Sin configurar":grant.Active(DateTime.UtcNow)?
-                    "Permiso vigente hasta "+grant.Until.ToLocalTime().ToString("g")+" · "+grant.Health+" · "+grant.LastCheck.ToLocalTime().ToString("g"):
-                    "Permiso vencido")+". "+hint;
+                status.Text=ConnectionState(item.Manifest.Id)+" · "+item.Manifest.Auth+". "+hint+
+                    (grant!=null && grant.VerifiedAt!=DateTime.MinValue?" Última lectura correcta: "+grant.VerifiedAt.ToLocalTime().ToString("g")+".":"");
             };
             chooser.SelectionChanged+=(s,e)=>
             {
-                credential.Clear();text.Clear();selectedPath=null;selectedId=null;
+                credential.Clear();text.Clear();last=null;selectedId=null;selectedGeneration=null;
                 var item=selected();if(item==null)return;
                 var grant=GetConnectorGrant(item.Manifest.Id);
-                scope.Text=grant==null?(item.Manifest.Id=="mcp"?"github-readonly":""):grant.Scope;
+                string id=item.Manifest.Id;
+                scope.Text=grant==null?DefaultConnectorScope(id):grant.Scope;
+                exclusions.Text=grant==null?"":grant.Exclusions??"";
+                var local=item.Manifest.Local?Visibility.Visible:Visibility.Collapsed;
+                exclusions.Visibility=exclusionsLabel.Visibility=local;
+                include.IsChecked=grant!=null && grant.IncludeInBriefing;
+                graphIdentity.Visibility=id.StartsWith("graph",StringComparison.Ordinal)?Visibility.Visible:Visibility.Collapsed;
+                credential.Visibility=tokenLabel.Visibility=item.Manifest.Local || id=="web" || id.StartsWith("graph",StringComparison.Ordinal)?
+                    Visibility.Collapsed:Visibility.Visible;
+                operation.Text=DefaultConnectorOperation(id);
                 quota.Text=(grant==null?12:grant.Limit).ToString();timeout.Text=(grant==null?8:grant.Timeout).ToString();
                 describe();
             };
             chooser.SelectedIndex=0;
             if(String.IsNullOrEmpty(quota.Text)){quota.Text="12";timeout.Text="8";describe();}
-            var actions=new WrapPanel();page.Children.Add(actions);
-            ActionButton(actions,"Elegir carpeta",()=>
+            var actions=new WrapPanel();editor.Children.Add(actions);
+            Action selectEditor=()=>{
+                var expander=(Expander)page.Children.OfType<Expander>().First(x=>x.Content==editor);
+                expander.IsExpanded=true;expander.BringIntoView();scope.Focus();
+            };
+            ActionButton(actions,"Agregar carpeta",()=>
             {
                 var item=selected();if(item==null || !item.Manifest.Local)return;
                 using(var dialog=new Forms.FolderBrowserDialog{ShowNewFolderButton=false})
-                    if(dialog.ShowDialog()==Forms.DialogResult.OK)scope.Text=dialog.SelectedPath;
+                    if(dialog.ShowDialog()==Forms.DialogResult.OK)scope.Text=String.IsNullOrWhiteSpace(scope.Text)?dialog.SelectedPath:scope.Text+"|"+dialog.SelectedPath;
             });
-            ActionButton(actions,"Autorizar lectura",()=>
+            Action authorize=()=>
             {
                 var item=selected();int limit,seconds;
                 if(!connectorWritable || item==null || !item.ValidScope(scope.Text.Trim()) || !Int32.TryParse(quota.Text,out limit) ||
                     !Int32.TryParse(timeout.Text,out seconds) || limit<1 || limit>100 || seconds<2 || seconds>20)
                 {status.Text="Revisa alcance, cuota, tiempo máximo y disponibilidad del perfil.";return;}
-                if(MessageBox.Show(panel,"¿Autorizar este alcance de solo lectura durante 30 días?","Autorizar conexión",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-                string id=item.Manifest.Id;CancellationTokenSource running;
+                if(MessageBox.Show(panel,"¿Autorizar este alcance de solo lectura durante 30 días?","Autorizar conexión",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                string id=item.Manifest.Id;
+                string excluded;
+                try{excluded=item.Manifest.Local?NormalizeExclusions(exclusions.Text):null;}
+                catch(ArgumentException){status.Text="Usa rutas relativas exactas para excluir archivos o carpetas.";return;}
+                CancellationTokenSource running;
                 if(connectorRunning.TryGetValue(id,out running))running.Cancel();
                 try
                 {
@@ -177,27 +192,72 @@ namespace BaliDesktop
                     var generation=connectorFence.Advance(id);
                     if(generation==null){status.Text="No se pudo asegurar la autorización. El proveedor permanece bloqueado.";return;}
                     if(!item.Manifest.Local && credential.Password.Length>0)vault.Store(credential.Password);
-                    else if(former!=null && !String.Equals(former.Scope,scope.Text.Trim(),StringComparison.Ordinal))vault.Delete();
+                    else if(former==null || !String.Equals(former.Scope,scope.Text.Trim(),StringComparison.Ordinal))vault.Delete();
                     connectorProfile.Grants.RemoveAll(g=>g!=null && g.Id==id);
                     var grant=new ConnectorGrant{Id=id,Generation=generation,Scope=scope.Text.Trim(),Until=DateTime.UtcNow.AddDays(30),Health="Sin comprobar",
+                        Exclusions=excluded,IncludeInBriefing=id.StartsWith("graph",StringComparison.Ordinal) && include.IsChecked==true,
+                        CredentialUntil=former!=null && former.Scope==scope.Text.Trim()?former.CredentialUntil:DateTime.MinValue,
                         Timeout=seconds,Limit=limit,LastCheck=DateTime.UtcNow,Used=former!=null && former.LastCheck.Date==DateTime.UtcNow.Date?former.Used:0};
                     connectorProfile.Grants.Add(grant);SaveConnections();describe();
                 }
                 catch(Exception){status.Text="No pude proteger la credencial o guardar el permiso.";}
                 finally{credential.Clear();}
+            };
+            ActionButton(actions,"Guardar autorización",authorize);
+            ActionButton(actions,"Iniciar sesión en Microsoft",async ()=>{
+                var item=selected();if(item==null || !item.Manifest.Id.StartsWith("graph",StringComparison.Ordinal)){
+                    status.Text="Elige una tarjeta de Microsoft.";return;
+                }
+                var id=item.Manifest.Id;
+                var grant=GetConnectorGrant(id);
+                if(grant==null || !ConnectorAllowed(id) || grant.Scope!=scope.Text.Trim()){
+                    status.Text="Guarda primero la autorización del alcance.";return;
+                }
+                string app=clientId.Text.Trim(),tenant=authority.Text.Trim().ToLowerInvariant();
+                if(!GraphDesktop.ValidIdentity(app,tenant)){status.Text="Introduce el identificador y tenant de la app Entra independiente.";return;}
+                if(connectorRunning.ContainsKey(id)){status.Text="Hay una conexión en curso para este servicio.";return;}
+                var cancel=new CancellationTokenSource();
+                connectorRunning[id]=cancel;
+                try{
+                    var token=await GraphDesktop.Authorize(app,tenant,grant.Scope,(code,link)=>Dispatcher.InvokeAsync(()=>{
+                        cancel.Token.ThrowIfCancellationRequested();
+                        if(MessageBox.Show(panel,"Microsoft mostrará el consentimiento. Escribe este código en el navegador: "+code+
+                            "\n¿Abrir el navegador del sistema?",item.Manifest.Name,MessageBoxButton.YesNo)!=MessageBoxResult.Yes){
+                            cancel.Cancel();return;
+                        }
+                        Process.Start(new ProcessStartInfo(link.AbsoluteUri){UseShellExecute=true});
+                        status.Text="Esperando confirmación en Microsoft.";
+                    }).Task,cancel.Token);
+                    if(!cancel.IsCancellationRequested && GetConnectorGrant(id)==grant && ConnectorAllowed(id)){
+                        var generation=connectorFence.Advance(id);
+                        if(generation==null){status.Text="No pude proteger el nuevo permiso de Microsoft.";return;}
+                        new CredentialVault(store.Folder,id).Store(token.access_token);
+                        grant.Generation=generation;
+                        grant.CredentialUntil=DateTime.UtcNow.AddSeconds(Math.Min(86400,token.expires_in)-30);
+                        grant.VerifiedAt=DateTime.MinValue;grant.Health="Autorización recibida";
+                        if(SaveConnections())describe();
+                        else status.Text="La autorización no se pudo guardar. El servicio queda bloqueado.";
+                    }
+                }catch(OperationCanceledException){status.Text="Autorización cancelada o vencida.";}
+                catch(Exception){status.Text="Microsoft no completó la autorización. Revisa el tenant, el flujo público y el consentimiento.";}
+                finally{connectorRunning.Remove(id);cancel.Dispose();}
             });
-            ActionButton(actions,"Consultar",async ()=>
+            Func<bool,Task> test=async defaultOperation=>
             {
                 var item=selected();if(item==null)return;
-                if(item.Manifest.Local && String.IsNullOrWhiteSpace(operation.Text)){status.Text="Escribe un término de búsqueda.";return;}
+                if(item.Manifest.Local && !defaultOperation && String.IsNullOrWhiteSpace(operation.Text)){status.Text="Escribe un término de búsqueda.";return;}
                 var id=item.Manifest.Id;status.Text="Lectura en curso…";
-                var result=await ReadConnector(id,operation.Text.Trim().ToLowerInvariant(),"panel",CancellationToken.None);
+                var input=defaultOperation?DefaultConnectorOperation(id):operation.Text.Trim();
+                var result=await ReadConnector(id,input,"panel",CancellationToken.None);
                 if(selected()!=item)return;
-                text.Text=result.Text;selectedPath=result.NotePath;selectedId=id;describe();
-            });
+                text.Text=result.Display;last=result;selectedId=id;
+                var current=GetConnectorGrant(id);selectedGeneration=current==null?null:current.Generation;
+                describe();
+            };
+            ActionButton(actions,"Consultar",async ()=>await test(false));
             ActionButton(actions,"Cancelar",()=>
             {var item=selected();CancellationTokenSource current;if(item!=null && connectorRunning.TryGetValue(item.Manifest.Id,out current))current.Cancel();});
-            ActionButton(actions,"Revocar y desconectar",()=>
+            Action revoke=()=>
             {
                 var item=selected();if(item==null)return;
                 var id=item.Manifest.Id;CancellationTokenSource current;
@@ -209,24 +269,131 @@ namespace BaliDesktop
                 try{new CredentialVault(store.Folder,id).Delete();}
                 catch(IOException){secretRemoved=false;}
                 catch(UnauthorizedAccessException){secretRemoved=false;}
-                credential.Clear();text.Clear();selectedPath=null;
+                credential.Clear();text.Clear();last=null;describe();
                 if(tombstone==null && !saved)status.Text="Revocación sin confirmar en disco. El proveedor está bloqueado en esta sesión; vuelve a revocar antes de reiniciar.";
                 else if(!secretRemoved)status.Text="Permiso revocado. Windows no pudo eliminar el token cifrado.";
                 else status.Text="Permiso revocado y conexión desconectada.";
-            });
-            ActionButton(actions,"Abrir coincidencia única",()=>
+            };
+            ActionButton(actions,"Revocar y desconectar",revoke);
+            ActionButton(actions,"Abrir fuente",()=>
+            {if(last!=null)OpenConnectorSource(selectedId,selectedGeneration,last);});
+            editor.Children.Add(text);
+            foreach(var item in providers)
             {
-                if(String.IsNullOrEmpty(selectedPath) || !ConnectorAllowed(selectedId) || !DesktopPaths.Local(selectedPath) ||
-                    !DesktopPaths.Under(GetConnectorGrant(selectedId).Scope,selectedPath))return;
-                try
-                {
-                    if(selectedId=="obsidian")Process.Start(new ProcessStartInfo("obsidian://open?path="+Uri.EscapeDataString(selectedPath)){UseShellExecute=true});
-                    else if(new[]{".pdf",".txt",".md",".docx",".csv",".xlsx",".png",".jpg"}.Contains(Path.GetExtension(selectedPath).ToLowerInvariant()))
-                        Process.Start(new ProcessStartInfo(selectedPath){UseShellExecute=true});
-                }
-                catch(Exception){status.Text="Windows no pudo abrir el archivo con su aplicación asociada.";}
-            });
-            page.Children.Add(text);
+                var provider=item;var id=provider.Manifest.Id;
+                var card=new StackPanel{Margin=new Thickness(12),Width=255};
+                var frame=new Border{Child=card,CornerRadius=new CornerRadius(9),Margin=new Thickness(0,0,8,8),
+                    Background=button,BorderBrush=ink,BorderThickness=new Thickness(.35)};
+                cards.Children.Add(frame);
+                var title=Label(ConnectorGlyph(id)+"  "+provider.Manifest.Name,15);
+                title.FontWeight=FontWeights.SemiBold;card.Children.Add(title);
+                card.Children.Add(Label(ConnectorCategory(id)+" · "+ConnectorDescription(id),12));
+                var state=Label(ConnectionState(id),13);card.Children.Add(state);cardStatuses.Add(id,state);
+                var buttons=new WrapPanel();card.Children.Add(buttons);
+                Action select=()=>{chooser.SelectedItem=provider.Manifest.Name;selectEditor();};
+                ActionButton(buttons,"Conectar",select);
+                ActionButton(buttons,"Configurar",select);
+                ActionButton(buttons,"Probar conexión",async ()=>{select();await test(true);});
+                ActionButton(buttons,"Desconectar",()=>{
+                    select();
+                    if(MessageBox.Show(panel,"¿Revocar el permiso y desconectar "+provider.Manifest.Name+"?",
+                        "Desconectar",MessageBoxButton.YesNo)==MessageBoxResult.Yes)revoke();
+                });
+            }
+            BuildSkillsControl(page);
+            describe();
+        }
+
+        static string DefaultConnectorScope(string id)
+        {
+            switch(id)
+            {
+                case "github":return "BalamAlf/bali-desktop";
+                case "graph":return "calendario";
+                case "graph-mail":return "correo";
+                case "mcp":return "github-readonly";
+                case "web":return "es.wikipedia.org";
+                default:return "";
+            }
+        }
+
+        static string DefaultConnectorOperation(string id)
+        {
+            switch(id){
+                case "github":return "repositorio";
+                case "obsidian":case "onedrive":return "";
+                case "web":return "México";
+                default:return "";
+            }
+        }
+
+        string ConnectionState(string id)
+        {
+            if(!connectorWritable)return "Desactivado · almacenamiento no disponible";
+            var grant=GetConnectorGrant(id);
+            if(grant==null)return id=="mcp"?"Experimental · no conectado":"Disponible · no conectado";
+            if(!connectorFence.Allows(id,grant.Generation))return "No conectado · revocado";
+            if(!grant.Active(DateTime.UtcNow) || grant.CredentialUntil!=DateTime.MinValue && grant.CredentialUntil<=DateTime.UtcNow)
+                return "Conexión caducada";
+            if(connectorRunning.ContainsKey(id))return "Consulta o autorización en curso";
+            if(!toolsRouter.Allowed(connectorRegistry[id].Manifest.Permission))return "Permisos insuficientes";
+            var status=grant.Health??"";
+            if(status.Contains("HTTP 401"))return "Requiere autorización";
+            if(status.Contains("HTTP 403"))return "Permisos insuficientes o cuota del servicio";
+            if(status=="Lectura verificada" && grant.VerifiedAt>DateTime.UtcNow.AddDays(-1))
+                return id=="mcp"?"Experimental · catálogo verificado":"Conectado · lectura verificada";
+            if(status.Length>0 && status!="Lectura verificada" && status!="Sin comprobar" && status!="Autorización recibida" &&
+                status!="Comprobación en curso")
+                return "Error · "+status.Substring(0,Math.Min(110,status.Length));
+            return "Requiere autorización o prueba de lectura";
+        }
+
+        static string ConnectorCategory(string id)
+        {
+            switch(id){
+                case "graph":case "graph-mail":return "Productividad";
+                case "obsidian":case "onedrive":return "Documentos y conocimiento";
+                case "github":return "Desarrollo";
+                case "rest":return "API personalizadas";
+                case "mcp":return "MCP";
+                default:return "Servicios personales";
+            }
+        }
+
+        static string ConnectorGlyph(string id)
+        {
+            switch(id){
+                case "graph":return "▦";
+                case "graph-mail":return "✉";
+                case "obsidian":case "onedrive":return "▤";
+                case "github":return "⌘";
+                case "mcp":return "◇";
+                default:return "◎";
+            }
+        }
+
+        static string ConnectorDescription(string id)
+        {
+            switch(id){
+                case "graph":return "Eventos por fecha";
+                case "graph-mail":return "Bandeja y filtros";
+                case "obsidian":return "Notas y referencias";
+                case "onedrive":return "Archivos del equipo";
+                case "github":return "Repositorios y versiones";
+                case "mcp":return "Descubrimiento supervisado";
+                case "rest":return "GET exacto";
+                default:return "Referencias enciclopédicas";
+            }
+        }
+
+        static string NormalizeExclusions(string input)
+        {
+            if(input.Length>640)throw new ArgumentException("Exclusiones demasiado largas.");
+            var entries=input.Split('|').Select(x=>x.Trim().Replace('/','\\')).Where(x=>x.Length>0).ToArray();
+            if(entries.Any(x=>x.StartsWith("\\",StringComparison.Ordinal) || x.IndexOfAny(new[]{':','*','?'})>=0 ||
+                x.Split('\\').Any(part=>part=="." || part==".." || part.Length==0)))
+                throw new ArgumentException("Exclusión no válida.");
+            return String.Join("|",entries.Distinct(StringComparer.OrdinalIgnoreCase));
         }
     }
 }

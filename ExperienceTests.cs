@@ -92,6 +92,18 @@ namespace BaliDesktop
                 "Lee Markdown sintético con referencias y caducidad",log);
             Check(File.ReadAllText(note).Contains("[[Mapa]]") && !local.ValidScope(Path.GetPathRoot(scope)),
                 "La búsqueda conserva la nota y bloquea explorar la unidad completa",log);
+            var filtered=GraphDesktop.ReadUri("correo","remitente a@example.com");
+            var interval=GraphDesktop.ReadUri("calendario","intervalo 2026-11-01 2026-11-05");
+            Check(filtered!=null && filtered.Host=="graph.microsoft.com" &&
+                Uri.UnescapeDataString(filtered.Query).Contains("from/emailAddress/address eq 'a@example.com'") &&
+                interval!=null && interval.AbsolutePath.EndsWith("/calendarView",StringComparison.Ordinal) &&
+                GraphDesktop.ReadUri("calendario","intervalo 2026-11-01 2027-01-05")==null &&
+                GraphDesktop.ReadUri("correo","borrar")==null,"Graph restringe operaciones, fechas y destino",log);
+            Check(GraphDesktop.ValidIdentity("00000000-0000-0000-0000-000000000001","organizations") &&
+                !GraphDesktop.ValidIdentity("fake","https://example.com"),"OAuth valida identificador y autoridad",log);
+            Check(RestReadConnector.Destination("github","org/repo","archivo docs/../clave")==null &&
+                RestReadConnector.Destination("github","org/repo","archivo docs/Hoja de ruta.md")!=null,
+                "GitHub codifica rutas concretas y rechaza navegación entre carpetas",log);
             const string credential="synthetic-token-for-connector-test-123";
             var vault=new CredentialVault(scope,"github");
             vault.Store(credential);
@@ -141,7 +153,16 @@ namespace BaliDesktop
             var external=new WorkflowPlan{Steps={new WorkflowStep{Tool=WorkflowTool.Connector,Target="graph",ConnectorScope="correo"}}};
             Check(Workflows.Validate(external,new WorkflowData(),_=>true)==null &&
                 !Workflows.CanSchedule(new WorkflowData{Level=3},new WorkflowRoutine{Plan=external,Grant=external.Signature+"#fixture"},new WorkflowSchedule()),
-                "El resumen permite lectura delegada explícita y rechaza programar conexiones",log);
+                "El resumen permite lectura delegada explícita y rechaza programar conexiones privadas",log);
+            var distribution=new WorkflowPlan{Steps={new WorkflowStep{Tool=WorkflowTool.Connector,Target="github",
+                ConnectorScope="BalamAlf/bali-desktop",ConnectorOperation="releases",ConnectorGeneration="fixture"}}};
+            var scheduled=new WorkflowRoutine{Plan=distribution,Grant=distribution.Signature+"#aprobado"};
+            var hourly=new WorkflowSchedule{Grant=scheduled.Grant,IntervalMinutes=60};
+            var data=new WorkflowData{Level=3};
+            Check(Workflows.Validate(distribution,data,_=>true)==null && Workflows.CanSchedule(data,scheduled,hourly),
+                "Revisión programada de releases permite horario explícito y firma de concesión",log);
+            hourly.IntervalMinutes=59;
+            Check(!Workflows.CanSchedule(data,scheduled,hourly),"Impide consultas programadas más frecuentes que una hora",log);
         }
     }
     sealed partial class BaliApp

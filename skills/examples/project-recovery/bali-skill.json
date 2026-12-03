@@ -1,0 +1,12 @@
+﻿{
+  "id": "project-recovery",
+  "name": "Retomar proyecto",
+  "version": "1.0.0",
+  "author": "Bali Desktop",
+  "description": "Busca contexto activo y documentos autorizados.",
+  "steps": [
+    "memoria",
+    "obsidian",
+    "documentos"
+  ]
+}

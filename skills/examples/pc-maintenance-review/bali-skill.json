@@ -1,0 +1,12 @@
+﻿{
+  "id": "pc-maintenance-review",
+  "name": "Estado del equipo",
+  "version": "1.0.0",
+  "author": "Bali Desktop",
+  "description": "Lee CPU, RAM y espacio sin modificar el sistema.",
+  "steps": [
+    "cpu",
+    "ram",
+    "disco"
+  ]
+}

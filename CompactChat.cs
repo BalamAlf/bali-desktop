@@ -383,6 +383,7 @@ namespace BaliDesktop
             {
                 var row=new WrapPanel();current.Children.Add(row);
                 CompactButton(row,"Copiar",()=>{try{Clipboard.SetText(message.Text);}catch(System.Runtime.InteropServices.ExternalException){CompactStatus("Portapapeles ocupado. Intenta de nuevo.");}});
+                if(message.OpenSource!=null)CompactButton(row,"Abrir fuente",message.OpenSource);
                 CompactButton(row,"Escuchar",()=>{if(capture==null && transcription==null)Play(SpokenQuestion.ForSpeech(message.Text));});
             }
             return new Border{Child=current,CornerRadius=new CornerRadius(11),Margin=new Thickness(0,0,0,6),

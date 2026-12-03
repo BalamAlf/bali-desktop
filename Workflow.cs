@@ -25,6 +25,7 @@ namespace BaliDesktop
     {
         [DataMember] public WorkflowTool Tool;
         [DataMember] public string Target, ConnectorScope;
+        [DataMember(EmitDefaultValue=false)] public string ConnectorOperation, ConnectorGeneration;
         [DataMember] public int Seconds;
         [DataMember] public int After = -1;
         public int ExecutionSeconds {get{return Tool==WorkflowTool.Wait?Seconds+2:Tool==WorkflowTool.Temp?20:12;}}
@@ -63,10 +64,12 @@ namespace BaliDesktop
         [DataMember] public string Id=Guid.NewGuid().ToString("N"), Objective, Intent;
         [DataMember] public List<WorkflowStep> Steps=new List<WorkflowStep>();
         [DataMember] public int TimeoutSeconds=90;
+        [DataMember(EmitDefaultValue=false)] public string SkillId, SkillVersion, SkillStamp;
         [DataMember(EmitDefaultValue=false)] public AgentGoal Goal;
         public bool ReadOnly {get{return Steps.All(s=>!s.Changes);}}
         public string Signature {get{return String.Join("|",Steps.Select(s=>s.Tool+":"+s.Seconds+":"+s.After+":"+
-            (s.Target??"").ToUpperInvariant()+(s.ConnectorScope==null?"":":"+s.ConnectorScope)));}}
+            (s.Target??"").ToUpperInvariant()+(s.ConnectorScope==null?"":":"+s.ConnectorScope)+
+            (s.ConnectorGeneration==null?"":":"+s.ConnectorGeneration+":"+s.ConnectorOperation)))+(SkillId==null?"":":"+SkillId+":"+SkillVersion+":"+SkillStamp);}}
     }
     [DataContract] sealed class WorkflowRun
     {
@@ -165,8 +168,8 @@ namespace BaliDesktop
                 if(target && (String.IsNullOrWhiteSpace(step.Target) || step.Target.Length>1024) ||
                     !target && step.Target!=null || (step.Tool==WorkflowTool.Wait?(step.Seconds<1 || step.Seconds>20):step.Seconds!=0))
                     return "El plan contiene parámetros inválidos.";
-                if(step.Tool==WorkflowTool.Connector && (step.Target!="graph" || step.ConnectorScope!="correo" && step.ConnectorScope!="calendario") ||
-                    step.Tool!=WorkflowTool.Connector && step.ConnectorScope!=null)
+                if(step.Tool==WorkflowTool.Connector && !ValidConnectorStep(step) ||
+                    step.Tool!=WorkflowTool.Connector && (step.ConnectorScope!=null || step.ConnectorOperation!=null || step.ConnectorGeneration!=null))
                     return "La conexión no está habilitada en planes.";
                 if(!PersonalAgent.ValidStep(plan.Goal,step))return "Paso de objetivo o argumento inválido.";
                 if(step.Changes && !unique.Add(step.Tool+"|"+step.Target))
@@ -174,6 +177,17 @@ namespace BaliDesktop
                 if(!allowed(step))return "Falta un permiso vigente para "+step.Label+".";
             }
             return null;
+        }
+        static bool ValidConnectorStep(WorkflowStep step)
+        {
+            if(String.IsNullOrWhiteSpace(step.ConnectorScope) || step.ConnectorScope.Length>2048)return false;
+            if(step.ConnectorGeneration==null)return step.Target=="graph" && step.ConnectorOperation==null &&
+                (step.ConnectorScope=="correo" || step.ConnectorScope=="calendario");
+            if(step.ConnectorOperation==null || step.ConnectorOperation.Length>120 || step.ConnectorOperation.Any(Char.IsControl) ||
+                MemoryBook.LooksSensitive(step.ConnectorOperation))return false;
+            if(step.Target=="obsidian" || step.Target=="onedrive")return step.ConnectorOperation.Length>=2;
+            return new[]{"github","graph","graph-mail"}.Contains(step.Target) &&
+                RestReadConnector.Destination(step.Target,step.ConnectorScope,step.ConnectorOperation)!=null;
         }
         public static WorkflowPlan Plan(string text,Func<string,string> app,Func<string,string> folder,out string error)
         {
@@ -247,7 +261,9 @@ namespace BaliDesktop
         {return routine!=null && !routine.Disabled && routine.Grant!=null && routine.Grant.StartsWith(routine.Plan.Signature+"#",StringComparison.Ordinal);}
         public static bool CanSchedule(WorkflowData data,WorkflowRoutine routine,WorkflowSchedule schedule)
         {
-            return data.Level>=2 && Authorized(routine) && routine.Plan.Goal==null && routine.Plan.Steps.All(s=>s.Tool!=WorkflowTool.Connector) &&
+            return data.Level>=2 && Authorized(routine) && routine.Plan.Goal==null && routine.Plan.SkillId==null &&
+                routine.Plan.Steps.All(s=>s.Tool!=WorkflowTool.Connector || s.Target=="github" && s.ConnectorGeneration!=null &&
+                    s.ConnectorOperation=="releases" && schedule.IntervalMinutes>=60) &&
                 schedule.Grant==routine.Grant && (schedule.LowDiskGiB==0 || data.Level>=3 && routine.Plan.ReadOnly);
         }
         public static async Task<string[]> Execute(WorkflowRun run,int retries,Func<WorkflowStep,bool> allowed,
