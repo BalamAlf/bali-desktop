@@ -104,6 +104,7 @@ namespace BaliDesktop
             Check(RestReadConnector.Destination("github","org/repo","archivo docs/../clave")==null &&
                 RestReadConnector.Destination("github","org/repo","archivo docs/Hoja de ruta.md")!=null,
                 "GitHub codifica rutas concretas y rechaza navegación entre carpetas",log);
+            CheckConnectedCompletion(log);
             const string credential="synthetic-token-for-connector-test-123";
             var vault=new CredentialVault(scope,"github");
             vault.Store(credential);

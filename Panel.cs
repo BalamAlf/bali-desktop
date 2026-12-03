@@ -307,7 +307,7 @@ namespace BaliDesktop
             actions.Children.Add(select);
             var text=Label("");
             page.Children.Add(text);
-            diagnostics=new TextBlockBridge(text,()=>String.Format("Bali Desktop 1.16 · WPF\nVida artificial activa · {0}\nCPU {1:0.00} % del equipo · RAM {2} MiB\nContexto online: {4}\nRegistro: {3}",
+            diagnostics=new TextBlockBridge(text,()=>String.Format("Bali Desktop 1.16.1 · WPF\nVida artificial activa · {0}\nCPU {1:0.00} % del equipo · RAM {2} MiB\nContexto online: {4}\nRegistro: {3}",
                 voice.Status,currentCpu,currentRam,Path.Combine(store.Folder,"bali.log"),contextLabels));
             ActionButton(page,"Abrir registro técnico",()=>{var path=Path.Combine(store.Folder,"bali.log"); if(File.Exists(path))Process.Start("notepad.exe","\""+path+"\"");});
         }

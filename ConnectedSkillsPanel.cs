@@ -112,6 +112,7 @@ namespace BaliDesktop
                     case "cpu":step=new WorkflowStep{Tool=WorkflowTool.Cpu};break;
                     case "ram":step=new WorkflowStep{Tool=WorkflowTool.Ram};break;
                     case "disco":step=new WorkflowStep{Tool=WorkflowTool.Disk};break;
+                    case "finanzas":step=ConnectedStep("finance","leer");break;
                     case "memoria":
                         var project=ActiveContextProject;
                         if(project!=null && EffectiveMemory==2 && !privateMemorySession){
@@ -156,7 +157,7 @@ namespace BaliDesktop
                 if(literal.Length==2)parameter=literal[1].Trim();
             }
             if(skill==null){WorkflowReply("Instala y activa esa skill desde Conexiones.",spoken);return true;}
-            if(skill.Steps.Contains("finanzas")){WorkflowReply("La skill requiere un endpoint financiero autorizado.",spoken);return true;}
+            if(skill.Steps.Contains("finanzas") && !ConnectorAllowed("finance")){WorkflowReply("La skill requiere un endpoint financiero autorizado.",spoken);return true;}
             if(parameter.Length>120){WorkflowReply("Reduce el término de búsqueda a 120 caracteres.",spoken);return true;}
             if(MemoryBook.LooksSensitive(parameter) || parameter.Any(Char.IsControl)){
                 WorkflowReply("Usa un término de búsqueda sin datos sensibles.",spoken);return true;

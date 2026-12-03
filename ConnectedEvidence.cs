@@ -17,6 +17,7 @@ namespace BaliDesktop
 
         async void ConnectedEvidenceTick(double now)
         {
+            if(connectedValidation=="--connected-ui"){ConnectedUiTick(now);return;}
             if(connectedEvidenceStarted)return;
             if(connectedValidation!="--connected-restart"){
                 if(now<6)return;
@@ -48,6 +49,16 @@ namespace BaliDesktop
                     SeedConnection("onedrive",files,null);
                     SeedConnection("github","BalamAlf/bali-desktop",null);
                     SeedConnection("web","es.wikipedia.org",null);
+                    SeedPublicApi();
+                    var api=await ReadConnector("api","leer","prueba",timeout.Token);
+                    SmartResult(api.Success && api.Text.Contains("full_name · BalamAlf/bali-desktop") &&
+                        api.Text.Contains("default_branch · main") && !api.Text.Contains("owner"),
+                        "API HTTPS personalizada externa real con campos limitados");
+                    var apiGrant=GetConnectorGrant("api");
+                    int used=apiGrant.Used;
+                    SmartResult(!(await ReadConnector("api","https://localhost/","prueba",timeout.Token)).Success &&
+                        apiGrant.Used==used && apiGrant.Health=="Lectura verificada",
+                        "La API rechaza otro endpoint sin consumir cuota ni borrar el estado verificado");
                     var elapsed=Stopwatch.StartNew();
                     var notes=await ReadConnector("obsidian","Atlas","prueba",timeout.Token);
                     WriteResult("Indexación local "+elapsed.ElapsedMilliseconds+" ms");
@@ -62,7 +73,7 @@ namespace BaliDesktop
                     SendMemoryFixture("¿Cuál es la última versión de Bali Desktop?");
                     await WaitConnected(()=>session.Count>previous && session.Last().Role=="assistant",timeout.Token);
                     WriteResult("GitHub real, turno WPF "+elapsed.ElapsedMilliseconds+" ms");
-                    SmartResult(lastSpoken.Contains("v1.15.0-rc.1") && session.Last().LocalOnly && session.Last().OpenSource!=null &&
+                    SmartResult(System.Text.RegularExpressions.Regex.IsMatch(lastSpoken,@"v?\d+\.\d+\.\d+") && session.Last().LocalOnly && session.Last().OpenSource!=null &&
                         compactWindow==window && panel==null,"GitHub público real en conversación flotante con procedencia y enlace");
                     SmartCapture("github-conversacion.png",face,compactSurface);
                     foreach(var operation in new[]{"repositorio","ramas","commits","releases","tags","incidencias","pull requests","readme","archivo docs/ROADMAP.md"}){
@@ -139,6 +150,51 @@ namespace BaliDesktop
                 }
             }
             catch(Exception exception){SmartResult(false,"Connected QA: "+exception);Shutdown(1);}
+        }
+
+        int connectedUiEvidence;
+        void ConnectedUiTick(double now)
+        {
+            if(now<2)return;
+            if(now>360 || File.Exists(Path.Combine(testFolder,"done"))){Shutdown(smartFailed?1:0);return;}
+            if(connectedUiEvidence==0)
+            {
+                settings.Voice=false;settings.Experience.CompactResponse=0;settings.Intelligence.Enabled=false;workflows.Level=1;
+                SeedConnection("github","BalamAlf/bali-desktop",null);
+                SeedPublicApi();
+                var files=Directory.CreateDirectory(Path.Combine(testFolder,"Documentos-Prueba")).FullName;
+                File.WriteAllText(Path.Combine(files,"Informe.txt"),"Informe Horizonte. Evidencia de lectura local.");
+                SeedConnection("onedrive",files,null);
+                var skill=BaliSkill.Examples().Single(x=>x.Id=="document-finder");
+                skill.Stamp=Guid.NewGuid().ToString("N");skill.Enabled=true;
+                ChangeSkills(items=>{items.Add(skill);return true;});
+                OpenFloatingWriting();
+                compactWindow.Title="Bali · Pruebas 1.16.1";
+                connectedUiEvidence=1;
+                WriteResult("Preparado para teclado real en el chat.");
+            }
+            if(connectedUiEvidence==1 && lastSpoken!=null && lastSpoken.Contains("full_name · BalamAlf/bali-desktop"))
+            {
+                SmartCapture("api-teclado-real.png",face,compactSurface);
+                WriteResult("API consultada desde el editor.");
+                connectedUiEvidence=2;
+            }
+            if(connectedUiEvidence==2 && lastSpoken!=null && lastSpoken.Contains("Informe.txt") && workflowCurrent==null)
+            {
+                SmartCapture("skill-teclado-real.png",face,compactSurface);
+                WriteResult("Skill completada desde el editor.");
+                connectedUiEvidence=3;
+                OpenPanel(ConnectionsTab);
+                panel.Title="Bali · Centro de conexiones de prueba";
+            }
+        }
+
+        void SeedPublicApi()
+        {
+            SeedConnection("api","https://api.github.com/repos/BalamAlf/bali-desktop",null);
+            var grant=GetConnectorGrant("api");
+            grant.ServiceName="Repositorio público de prueba";grant.ResponseFields="full_name, default_branch";
+            if(!SaveConnections())throw new IOException("No se guardó la API de prueba.");
         }
 
         void SeedConnection(string id,string scope,string excludes)

@@ -18,6 +18,7 @@ namespace BaliDesktop
         [DataMember] public string Id, Scope, Generation;
         [DataMember] public DateTime Until, LastCheck, VerifiedAt, CredentialUntil;
         [DataMember] public string Exclusions;
+        [DataMember] public string ServiceName, ResponseFields;
         [DataMember] public bool IncludeInBriefing;
         [DataMember] public string Health;
         [DataMember] public int Limit=12, Timeout=8, Used;
@@ -53,7 +54,7 @@ namespace BaliDesktop
         public ConnectorManifest Manifest{get;private set;}
         readonly Func<HttpMessageHandler> handler;
         static readonly string[] Fields={"name","full_name","title","number","state","subject","displayName","receivedDateTime",
-            "bodyPreview","start","end","size","lastModifiedDateTime","type","action","login","html_url","tag_name","published_at","sha","default_branch","description","message","commit","from","webLink","isRead","importance"};
+            "bodyPreview","start","end","size","lastModifiedDateTime","type","action","login","html_url","tag_name","published_at","sha","default_branch","description","message","commit","from","webLink","webUrl","id","conversationId","isRead","importance"};
         public RestReadConnector(string id,string label,Func<HttpMessageHandler> transport=null)
         {
             Manifest=new ConnectorManifest(id,label,id=="github"?"Público o token de lectura":"Token delegado de lectura",false);
@@ -87,9 +88,9 @@ namespace BaliDesktop
                 }
                 return new Uri("https://api.github.com/repos/"+scope+suffix);
             }
-            if(id=="graph" || id=="graph-mail")
+            if(id=="graph" || id=="graph-mail" || id=="graph-drive")
             {
-                return id=="graph-mail" && scope!="correo"?null:GraphDesktop.ReadUri(scope,operation);
+                return id=="graph-mail" && scope!="correo" || id=="graph-drive" && scope!="onedrive" || id=="graph" && scope=="onedrive"?null:GraphDesktop.ReadUri(scope,operation);
             }
             Uri uri;
             if(id!="rest" || !Uri.TryCreate(scope,UriKind.Absolute,out uri) || uri.Scheme!="https" || !uri.IsDefaultPort ||
@@ -119,7 +120,7 @@ namespace BaliDesktop
                     var body=await ReadBounded(response.Content,token).ConfigureAwait(false);
                     if(body==null)return ConnectorReply.Denied("La respuesta excedió el límite permitido.");
                     var result=Project(body,input=="documentacion" || input=="readme" || input.StartsWith("archivo ",StringComparison.Ordinal),
-                        Manifest.Id=="github" && input=="incidencias",Manifest.Id.StartsWith("graph",StringComparison.Ordinal) && grant.Scope=="calendario");
+                        Manifest.Id=="github" && input=="incidencias",Manifest.Id=="graph-mail" || Manifest.Id=="graph" && grant.Scope=="correo",Manifest.Id.StartsWith("graph",StringComparison.Ordinal) && grant.Scope=="calendario");
                     result.Source=Manifest.Name+" · "+grant.Scope+" · consulta "+DateTimeOffset.Now.ToString("g");
                     if(Manifest.Id=="github" && result.SourceUri==null)result.SourceUri=new Uri("https://github.com/"+grant.Scope);
                     return result;
@@ -138,7 +139,7 @@ namespace BaliDesktop
                 return Encoding.UTF8.GetString(data.ToArray());
             }
         }
-        static ConnectorReply Project(string body,bool readme,bool issues,bool calendar)
+        static ConnectorReply Project(string body,bool readme,bool issues,bool mail,bool calendar)
         {
             object json=new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=12}.DeserializeObject(body);
             var named=json as IDictionary<string,object>;
@@ -153,9 +154,12 @@ namespace BaliDesktop
             var rows=json as object[]??new[]{json};
             var records=rows.Take(calendar?20:10).Select(obj=>obj as IDictionary<string,object>).Where(obj=>obj!=null)
                 .Where(obj=>(!issues || !obj.ContainsKey("pull_request")) && (!calendar || !obj.ContainsKey("isCancelled") || !Object.Equals(obj["isCancelled"],true))).ToArray();
-            var lines=records.Select(obj=>String.Join(" · ",Fields.Where(key=>key!="html_url" && key!="webLink" && obj.ContainsKey(key)).Select(key=>Scalar(obj[key]))
-                    .Where(x=>!String.IsNullOrWhiteSpace(x)).Take(8))).Where(x=>x.Length>0).ToArray();
-            string text=lines.Length==0?"El servicio respondió sin registros para el esquema de lectura.":VisualText.LocalDisplay(String.Join("\n",lines));
+            var lines=records.Select(obj=>String.Join(" · ",Fields.Where(key=>key!="html_url" && key!="webLink" && key!="webUrl" &&
+                    (key!="id" && key!="conversationId" || mail) && obj.ContainsKey(key))
+                    .Select(key=>Scalar(obj[key])).Where(x=>!String.IsNullOrWhiteSpace(x) &&
+                        !VisualText.HasSensitiveContent(x) && !MemoryBook.LooksSensitive(x)).Take(mail?11:8)))
+                    .Where(x=>x.Length>0).ToArray();
+            string text=lines.Length==0?"El servicio respondió sin registros para el esquema de lectura.":String.Join("\n",lines);
             if(calendar)text+=GraphDesktop.Conflicts(records);
             if(incomplete)text+="\nResultado parcial. El servicio ofrece más registros.";
             return new ConnectorReply{Success=true,Text=text,SourceUri=records.Select(SourceLink).FirstOrDefault(x=>x!=null)};
@@ -163,9 +167,10 @@ namespace BaliDesktop
         static Uri SourceLink(IDictionary<string,object> row)
         {
             object value;Uri link;
-            if((row.TryGetValue("html_url",out value) || row.TryGetValue("webLink",out value)) &&
+            if((row.TryGetValue("html_url",out value) || row.TryGetValue("webLink",out value) || row.TryGetValue("webUrl",out value)) &&
                 Uri.TryCreate(value as string,UriKind.Absolute,out link) && link.Scheme=="https" && link.IsDefaultPort &&
-                link.UserInfo.Length==0 && new[]{"github.com","outlook.office.com","outlook.office365.com","outlook.live.com"}.Contains(link.Host))
+                link.UserInfo.Length==0 && (new[]{"github.com","outlook.office.com","outlook.office365.com","outlook.live.com","onedrive.live.com"}.Contains(link.Host) ||
+                    link.Host.EndsWith(".sharepoint.com",StringComparison.OrdinalIgnoreCase)))
                 return link;
             return null;
         }

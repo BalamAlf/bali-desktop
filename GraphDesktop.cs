@@ -56,12 +56,12 @@ namespace BaliDesktop
 
         public static async Task<Token> Authorize(string clientId,string tenant,string scope,Func<string,Uri,Task> show,CancellationToken cancel)
         {
-            if(!ValidIdentity(clientId,tenant) || (scope!="correo" && scope!="calendario"))
+            if(!ValidIdentity(clientId,tenant) || (scope!="correo" && scope!="calendario" && scope!="onedrive"))
                 throw new ArgumentException("Indica el identificador y tenant de la app pública de Bali Desktop.");
             using(var client=Client())
             {
                 var device=await Post<Device>(client,tenant,"devicecode",new Dictionary<string,string>{
-                    {"client_id",clientId},{"scope","https://graph.microsoft.com/"+(scope=="correo"?"Mail.Read":"Calendars.ReadBasic")}
+                    {"client_id",clientId},{"scope","https://graph.microsoft.com/"+(scope=="correo"?"Mail.Read":scope=="onedrive"?"Files.Read":"Calendars.ReadBasic")}
                 },cancel).ConfigureAwait(false);
                 Uri verification;
                 if(device==null || String.IsNullOrEmpty(device.device_code) || device.device_code.Length>4000 || device.expires_in<1 ||
@@ -95,14 +95,21 @@ namespace BaliDesktop
         {
             const string endpoint="https://graph.microsoft.com/v1.0/me/";
             operation=(operation??"").Trim();
+            if(scope=="onedrive"){
+                if(operation=="")return new Uri(endpoint+"drive/root/children?$select=name,size,lastModifiedDateTime,webUrl&$top=8");
+                if(operation.Length<2 || operation.Length>120 || operation.AnyControl())return null;
+                var term=Uri.EscapeDataString(operation.Replace("'","''"));
+                return new Uri(endpoint+"drive/root/search(q='"+term+"')?$select=name,size,lastModifiedDateTime,webUrl&$top=8");
+            }
             if(scope=="correo")
             {
                 var selected=Regex.Match(operation,@"^mensaje ([a-zA-Z0-9_=-]{1,512})$");
                 if(selected.Success)return new Uri(endpoint+"messages/"+Uri.EscapeDataString(selected.Groups[1].Value)+
                     "?$select=subject,receivedDateTime,from,bodyPreview,importance,isRead,webLink");
-                var fields="$select=id,subject,receivedDateTime,from,bodyPreview,importance,isRead,webLink&$top=6";
+                var fields="$select=id,conversationId,subject,receivedDateTime,from,bodyPreview,importance,isRead,webLink&$top=6";
                 string filter=null;
                 if(operation=="no leidos")filter="isRead eq false";
+                else if(Regex.IsMatch(operation,@"^conversacion [a-zA-Z0-9_=-]{1,180}$"))filter="conversationId eq '"+operation.Substring(13)+"'";
                 else if(operation=="importantes")filter="importance eq 'high'";
                 else if(operation=="no leidos importantes")filter="isRead eq false and importance eq 'high'";
                 else if(operation.StartsWith("remitente ",StringComparison.Ordinal) || operation.StartsWith("asunto ",StringComparison.Ordinal)){
@@ -127,7 +134,7 @@ namespace BaliDesktop
                 if(dates.Length!=2 || !ParseDate(dates[0],out start) || !ParseDate(dates[1],out end) ||
                     end<=start || (end-start).TotalDays>31)return null;
             }else if(operation!="" && operation!="hoy")return null;
-            return new Uri(endpoint+"calendarView?$select=subject,start,end,webLink,isCancelled,showAs&$top=20&$orderby=start/dateTime&startDateTime="+
+            return new Uri(endpoint+"calendar/calendarView?$select=subject,start,end,webLink,isCancelled,showAs&$top=20&$orderby=start/dateTime&startDateTime="+
                 Uri.EscapeDataString(new DateTimeOffset(start).ToString("o"))+"&endDateTime="+Uri.EscapeDataString(new DateTimeOffset(end).ToString("o")));
         }
 

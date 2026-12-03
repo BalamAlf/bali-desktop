@@ -40,13 +40,14 @@ namespace BaliDesktop
             }
             string id=null,query=null,prefix=null;
             var raw=(text??"").Trim().TrimStart('¿','¡').TrimEnd('?','!','.').Trim();
-            var match=Regex.Match(raw,@"^(?:bali[,\s]+)?(?:busca|consulta)\s+en\s+(obsidian|onedrive|documentos|github|calendario|outlook|wikipedia|mcp)\s+(.{2,180})$",RegexOptions.IgnoreCase);
+            var match=Regex.Match(raw,@"^(?:bali[,\s]+)?(?:busca|consulta)\s+en\s+(obsidian|onedrive remoto|onedrive|documentos|github|calendario|outlook|wikipedia|internet|web|brave|mcp|api|finanzas)\s+(.{2,180})$",RegexOptions.IgnoreCase);
             if(match.Success){
                 var target=match.Groups[1].Value.ToLowerInvariant();
-                id=target=="documentos"?"onedrive":target=="calendario"?"graph":target=="outlook"?"graph-mail":target=="wikipedia"?"web":target;
+                id=target=="documentos"?"onedrive":target=="calendario"?"graph":target=="outlook"?"graph-mail":target=="wikipedia"?"web":target=="internet" || target=="web"?"brave":target=="onedrive remoto"?"graph-drive":
+                    target=="finanzas"?"finance":target;
                 query=match.Groups[2].Value;
-                if(id=="github" || id=="graph" || id=="graph-mail"){
-                    var argument=Regex.Match(query,@"^(archivo|mensaje|remitente|asunto|desde|intervalo)\s+(.+)$",RegexOptions.IgnoreCase);
+                if(new[]{"github","graph","graph-mail","mcp"}.Contains(id)){
+                    var argument=Regex.Match(query,@"^(archivo|recurso|mensaje|conversacion|remitente|asunto|desde|intervalo)\s+(.+)$",RegexOptions.IgnoreCase);
                     query=argument.Success?argument.Groups[1].Value.ToLowerInvariant()+" "+argument.Groups[2].Value:Workflows.Normalize(query);
                 }
             }
@@ -67,6 +68,10 @@ namespace BaliDesktop
             else if(Regex.IsMatch(normal,@"^tengo (reuniones|eventos) manana$")){id="graph";query="manana";}
             else if(Regex.IsMatch(normal,@"^que correos tengo pendientes$")){id="graph-mail";query="no leidos";}
             if(id==null)return false;
+            if(id=="brave" && !ConnectorAllowed(id)){
+                PublishConnectorReply(text,"La búsqueda general requiere autorización en la tarjeta Brave. Para una lectura pública sin cuenta, puedes pedir «busca en Wikipedia».",spoken,origin,null);
+                return true;
+            }
             if((id=="graph" && GetConnectorGrant(id)!=null && GetConnectorGrant(id).Scope!="calendario")){
                 PublishConnectorReply(text,"Autoriza el alcance calendario. El permiso actual corresponde a correo.",spoken,origin,null);return true;
             }

@@ -55,7 +55,9 @@ namespace BaliDesktop
         void CreateCompactChat()
         {
             var host=FloatingSurface(true);
-            host.Title="Bali · Escribir";host.Width=ComposerWidth;host.Height=ComposerHeight;
+            host.Title="Bali · Escribir";
+            if(connectedValidation=="--connected-ui")host.ShowInTaskbar=true;
+            host.Width=ComposerWidth;host.Height=ComposerHeight;
             host.Topmost=settings.Experience.ChatTop;
             compactWindow=host;
             var layout=new Grid{Margin=new Thickness(12,9,12,9)};

@@ -28,8 +28,9 @@ namespace BaliDesktop
         {
             connectorRegistry=new IConnectorProvider[]{new LocalNotesConnector(true),new LocalNotesConnector(false),
                 new RestReadConnector("github","GitHub"),new RestReadConnector("graph","Calendario Microsoft"),
-                new RestReadConnector("graph-mail","Correo Outlook"),new RestReadConnector("rest","REST de lectura"),
-                new WebReferenceConnector(),new McpDiscoveryConnector()}.ToDictionary(p=>p.Manifest.Id);
+                new RestReadConnector("graph-mail","Correo Outlook"),new RestReadConnector("graph-drive","OneDrive remoto"),new RestReadConnector("rest","REST de lectura"),
+                new WebReferenceConnector(),new BraveWebConnector(),new CustomApiConnector("api","API personalizada"),
+                new CustomApiConnector("finance","API financiera"),new McpDiscoveryConnector()}.ToDictionary(p=>p.Manifest.Id);
             foreach(var provider in connectorRegistry.Values)toolsRouter.RegisterConnector(provider.Manifest);
             connectorFile=Path.Combine(store.Folder,"conexiones.json");
             connectorFence=new ConnectorFence(store.Folder);
@@ -63,13 +64,15 @@ namespace BaliDesktop
             if(connectorRunning.ContainsKey(id))return ConnectorReply.Denied("La conexión ya está en uso.");
             var provider=connectorRegistry[id];
             var permit=GetConnectorGrant(id);
+            if(provider is CustomApiConnector && !CustomApiConnector.AllowsRequest(permit,query))
+                return ConnectorReply.Denied("Esta API solo admite «leer» con los campos y endpoint configurados.");
             var tokenVault=new CredentialVault(store.Folder,id);
             if(permit.CredentialUntil!=DateTime.MinValue && permit.CredentialUntil<=DateTime.UtcNow)
                 return ConnectorReply.Denied("Conexión caducada. Autoriza de nuevo en el Centro de conexiones.");
-            if((id.StartsWith("graph",StringComparison.Ordinal) || id=="mcp") && !tokenVault.Exists)
+            if((id.StartsWith("graph",StringComparison.Ordinal) || id=="mcp" || id=="brave") && !tokenVault.Exists)
                 return ConnectorReply.Denied("Requiere autorización delegada del servicio.");
             if(permit.LastCheck.ToUniversalTime().Date!=DateTime.UtcNow.Date)permit.Used=0;
-            if(permit.Used>=Math.Max(1,Math.Min(100,permit.Limit)))return ConnectorReply.Denied("La conexión alcanzó su límite diario.");
+            if(permit.Used>=Math.Max(1,Math.Min(id=="brave"?15:100,permit.Limit)))return ConnectorReply.Denied("La conexión alcanzó su límite diario.");
             permit.Used++;permit.LastCheck=DateTime.UtcNow;permit.Health="Comprobación en curso";
             SaveConnections();
             if(!connectorWritable)return ConnectorReply.Denied("El registro de conexiones no está disponible.");
@@ -112,6 +115,9 @@ namespace BaliDesktop
             var quota=Field(editor,"Límite diario (1 a 100)");var timeout=Field(editor,"Tiempo máximo (2 a 20 segundos)");
             var exclusions=Field(editor,"Rutas excluidas, separadas con |");
             var exclusionsLabel=(FrameworkElement)editor.Children[editor.Children.Count-2];
+            var apiOptions=new StackPanel();editor.Children.Add(apiOptions);
+            var serviceName=Field(apiOptions,"Nombre del servicio");
+            var fields=Field(apiOptions,"Campos JSON permitidos, separados por coma");
             var graphIdentity=new StackPanel();editor.Children.Add(graphIdentity);
             var clientId=Field(graphIdentity,"Id de aplicación pública propia de Bali Desktop");
             var authority=Field(graphIdentity,"Tenant de Entra");
@@ -133,7 +139,9 @@ namespace BaliDesktop
                 string hint=item.Manifest.Local?"Agrega hasta cinco carpetas locales. Filtros: ext:pdf y desde:AAAA-MM-DD.":
                     item.Manifest.Id=="github"?"Propietario/nombre. Prueba repositorio, ramas, commits, releases, tags, incidencias, pull requests, readme o archivo RUTA.":
                     item.Manifest.Id.StartsWith("graph",StringComparison.Ordinal)?"OAuth delegado de una aplicación Entra independiente. Revisa el permiso antes de conectar.":
-                    item.Manifest.Id=="mcp"?"Experimental. Catálogo del servidor GitHub MCP de solo lectura.":
+                    item.Manifest.Id=="mcp"?"Prueba el catálogo o autoriza github-readonly propietario/repositorio para leer un archivo.":
+                    item is CustomApiConnector?"Endpoint HTTPS exacto, nombre y campos JSON. Una consulta explícita por vez.":
+                    item.Manifest.Id=="brave"?"Búsqueda general opcional. Requiere tu propia clave y plan API. Máximo 15 peticiones al día.":
                     item.Manifest.Id=="web"?"Wikipedia en español. El término se envía a Wikipedia.":"URL HTTPS exacta de un endpoint GitHub aprobado.";
                 if(!connectorWritable){status.Text="Las conexiones están bloqueadas porque el registro no se pudo guardar.";return;}
                 if(grant!=null && !connectorFence.Allows(item.Manifest.Id,grant.Generation))
@@ -148,6 +156,9 @@ namespace BaliDesktop
                 var grant=GetConnectorGrant(item.Manifest.Id);
                 string id=item.Manifest.Id;
                 scope.Text=grant==null?DefaultConnectorScope(id):grant.Scope;
+                apiOptions.Visibility=item is CustomApiConnector?Visibility.Visible:Visibility.Collapsed;
+                serviceName.Text=grant==null?"":grant.ServiceName??"";
+                fields.Text=grant==null?"":grant.ResponseFields??"";
                 exclusions.Text=grant==null?"":grant.Exclusions??"";
                 var local=item.Manifest.Local?Visibility.Visible:Visibility.Collapsed;
                 exclusions.Visibility=exclusionsLabel.Visibility=local;
@@ -176,9 +187,10 @@ namespace BaliDesktop
             {
                 var item=selected();int limit,seconds;
                 if(!connectorWritable || item==null || !item.ValidScope(scope.Text.Trim()) || !Int32.TryParse(quota.Text,out limit) ||
-                    !Int32.TryParse(timeout.Text,out seconds) || limit<1 || limit>100 || seconds<2 || seconds>20)
+                    !Int32.TryParse(timeout.Text,out seconds) || limit<1 || limit>100 || seconds<2 || seconds>20 ||
+                    item is CustomApiConnector && !CustomApiConnector.ValidDefinition(serviceName.Text.Trim(),fields.Text))
                 {status.Text="Revisa alcance, cuota, tiempo máximo y disponibilidad del perfil.";return;}
-                if(MessageBox.Show(panel,"¿Autorizar este alcance de solo lectura durante 30 días?","Autorizar conexión",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                if(MessageBox.Show(panel,item.Manifest.Id=="brave"?"¿Autorizar búsquedas explícitas durante 30 días? Verifica primero tus créditos y límites del proveedor.":"¿Autorizar este alcance de solo lectura durante 30 días?","Autorizar conexión",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
                 string id=item.Manifest.Id;
                 string excluded;
                 try{excluded=item.Manifest.Local?NormalizeExclusions(exclusions.Text):null;}
@@ -195,7 +207,8 @@ namespace BaliDesktop
                     else if(former==null || !String.Equals(former.Scope,scope.Text.Trim(),StringComparison.Ordinal))vault.Delete();
                     connectorProfile.Grants.RemoveAll(g=>g!=null && g.Id==id);
                     var grant=new ConnectorGrant{Id=id,Generation=generation,Scope=scope.Text.Trim(),Until=DateTime.UtcNow.AddDays(30),Health="Sin comprobar",
-                        Exclusions=excluded,IncludeInBriefing=id.StartsWith("graph",StringComparison.Ordinal) && include.IsChecked==true,
+                        Exclusions=excluded,ServiceName=item is CustomApiConnector?serviceName.Text.Trim():null,
+                        ResponseFields=item is CustomApiConnector?fields.Text.Trim():null,IncludeInBriefing=id.StartsWith("graph",StringComparison.Ordinal) && include.IsChecked==true,
                         CredentialUntil=former!=null && former.Scope==scope.Text.Trim()?former.CredentialUntil:DateTime.MinValue,
                         Timeout=seconds,Limit=limit,LastCheck=DateTime.UtcNow,Used=former!=null && former.LastCheck.Date==DateTime.UtcNow.Date?former.Used:0};
                     connectorProfile.Grants.Add(grant);SaveConnections();describe();
@@ -311,8 +324,10 @@ namespace BaliDesktop
                 case "github":return "BalamAlf/bali-desktop";
                 case "graph":return "calendario";
                 case "graph-mail":return "correo";
+                case "graph-drive":return "onedrive";
                 case "mcp":return "github-readonly";
                 case "web":return "es.wikipedia.org";
+                case "brave":return "api.search.brave.com";
                 default:return "";
             }
         }
@@ -323,6 +338,7 @@ namespace BaliDesktop
                 case "github":return "repositorio";
                 case "obsidian":case "onedrive":return "";
                 case "web":return "México";
+                case "brave":return "México";
                 default:return "";
             }
         }
@@ -352,9 +368,9 @@ namespace BaliDesktop
         {
             switch(id){
                 case "graph":case "graph-mail":return "Productividad";
-                case "obsidian":case "onedrive":return "Documentos y conocimiento";
+                case "obsidian":case "onedrive":case "graph-drive":return "Documentos y conocimiento";
                 case "github":return "Desarrollo";
-                case "rest":return "API personalizadas";
+                case "rest":case "api":case "finance":return "API personalizadas";
                 case "mcp":return "MCP";
                 default:return "Servicios personales";
             }
@@ -379,9 +395,11 @@ namespace BaliDesktop
                 case "graph-mail":return "Bandeja y filtros";
                 case "obsidian":return "Notas y referencias";
                 case "onedrive":return "Archivos del equipo";
+                case "graph-drive":return "Metadatos y vínculos de archivos en línea";
                 case "github":return "Repositorios y versiones";
                 case "mcp":return "Descubrimiento supervisado";
-                case "rest":return "GET exacto";
+                case "rest":case "api":case "finance":return "GET exacto";
+                case "brave":return "Búsqueda general y fuentes";
                 default:return "Referencias enciclopédicas";
             }
         }

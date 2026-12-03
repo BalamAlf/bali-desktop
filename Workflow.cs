@@ -185,6 +185,7 @@ namespace BaliDesktop
                 (step.ConnectorScope=="correo" || step.ConnectorScope=="calendario");
             if(step.ConnectorOperation==null || step.ConnectorOperation.Length>120 || step.ConnectorOperation.Any(Char.IsControl) ||
                 MemoryBook.LooksSensitive(step.ConnectorOperation))return false;
+            if(step.Target=="finance")return step.ConnectorOperation=="leer" && CustomApiConnector.PublicEndpoint(step.ConnectorScope)!=null;
             if(step.Target=="obsidian" || step.Target=="onedrive")return step.ConnectorOperation.Length>=2;
             return new[]{"github","graph","graph-mail"}.Contains(step.Target) &&
                 RestReadConnector.Destination(step.Target,step.ConnectorScope,step.ConnectorOperation)!=null;
