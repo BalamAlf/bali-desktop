@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -7,7 +7,7 @@ namespace BaliDesktop
 {
     sealed partial class BaliApp
     {
-        const string ManualFile = "BaliDesktop-1.15.0-RC1-Manual-ES.pdf";
+        const string ManualFile = "BaliDesktop-1.17.1-RC1-Manual-ES.pdf";
 
         void OpenUserManual()
         {

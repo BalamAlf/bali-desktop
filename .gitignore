@@ -1,10 +1,11 @@
-/dist/
+﻿/dist/
 /evidence/
 /recovery/
 /bin/
 /docs/auditoria-1.10/
 /docs/images/*
 !/docs/images/release-rc1/
+!/docs/images/release-1.17.1/
 !/docs/images/contextual-memory/
 !/docs/images/personal-agent/
 !/docs/images/proactive-intelligence/

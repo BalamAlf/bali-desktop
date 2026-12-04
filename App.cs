@@ -189,7 +189,7 @@ namespace BaliDesktop
             timer.Tick += Tick;
             timer.Interval = TimeSpan.FromMilliseconds(33);
             timer.Start();
-            store.Log("Bali Desktop 1.17.1 · desarrollo local");
+            store.Log("Bali Desktop 1.17.1 RC1");
             if (openLipLab) OpenPanel(LipTab);
             else if (openIntelligence) OpenPanel(IntelligenceTab);
             else if (openAgents) OpenPanel(AgentsTab);

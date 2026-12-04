@@ -30,12 +30,22 @@ if($Distribution){
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $licenseDir
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LEEME.txt') -Destination $stage
+    if([version]$Version -ge [version]'1.17.1'){
+        Copy-Item -LiteralPath (Join-Path $inputPath 'Borrador.html') -Destination $stage
+        $examples=Join-Path $PSScriptRoot '..\skills\examples'
+        foreach($example in Get-ChildItem -LiteralPath $examples -Directory){
+            $folder=New-Item -ItemType Directory -Force -Path (Join-Path $stage ('skills\examples\'+$example.Name))
+            foreach($item in @('SKILL.md','bali-skill.json')){Copy-Item -LiteralPath (Join-Path $example.FullName $item) -Destination $folder.FullName}
+        }
+        Get-ChildItem -LiteralPath (Join-Path $inputPath 'licenses') -File | Where-Object Name -Match '(LICENSE|NOTICES)' | Copy-Item -Destination $licenseDir -Force
+        $definitions+='/DIncludeAccessibility'
+    }
     $manualPath=Join-Path $inputPath ('BaliDesktop-'+$Version+'-RC1-Manual-ES.pdf')
     if(Test-Path -LiteralPath $manualPath){
         Copy-Item -LiteralPath $manualPath -Destination $stage
         Copy-Item -LiteralPath $manualPath -Destination $dest
         $definitions+='/DIncludeManual'
-    }elseif($Version -eq '1.15.0'){throw 'La distribución 1.15 RC1 requiere el manual PDF.'}
+    }elseif([version]$Version -ge [version]'1.15.0'){throw 'La distribución requiere el manual PDF.'}
     $definitions+='/DIncludeDistribution'
 }
 & (Resolve-Path -LiteralPath $Compiler).Path @definitions (Join-Path $PSScriptRoot 'BaliDesktop.iss')

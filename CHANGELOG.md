@@ -1,5 +1,19 @@
 ﻿# Historial de cambios
 
+## 1.17.1 RC1 · Connected Intelligence & Voice Accessibility
+
+Las etapas locales 1.16, 1.16.1 y 1.17 se integran en esta candidata para Windows x64.
+
+- **Conexiones.** GitHub público, Wikipedia, bóvedas autorizadas y documentos locales incorporan fuentes a la conversación flotante. Se puede autorizar el seguimiento de publicaciones de un repositorio.
+- **API personalizadas.** Lectura HTTPS de un destino fijo con selección explícita de campos JSON.
+- **Skills.** Importación desde carpeta o ZIP, ejemplos incluidos y planes supervisados por el agente.
+- **Accesibilidad.** Activación local voluntaria mediante «Bali», conversación continua y parada desde la mascota.
+- **Dictado.** Borrador local, lectura, corrección verbal, recuperación durante la sesión y modo técnico.
+- **Windows y navegación.** Acciones sobre ventanas y pestañas autorizadas, desplazamiento y etiquetas numeradas.
+- **Seguridad.** El cambio de foco o contenido interrumpe la inserción. Los permisos de escritura, lectura y activación se conceden por separado. Las credenciales se protegen con DPAPI.
+- **Distribución.** El instalador y el ZIP incluyen el borrador local para Edge, los ejemplos de skills y el manual de esta versión.
+- **Límites.** Codex se comprobó mediante transcripciones inyectadas. La compatibilidad depende del editor. Graph, Brave y GitHub MCP requieren credenciales propias. [Detalle de dictado](docs/HANDS_FREE_EXPERIENCE_1.17.1.md) · [Detalle de conectores](docs/CONNECTED_INTELLIGENCE_1.16.1.md)
+
 ## 1.15 RC1
 
 - Bali Life incorpora Diorama de latón, Puerto de píxeles y Taller personalizable, con rutas, acciones al llegar y cancelación.

@@ -57,6 +57,11 @@ Source: "{#PayloadDir}\stt\*"; DestDir: "{app}\stt"; Flags: ignoreversion
 Source: "{#PayloadDir}\LEEME.txt"; DestDir: "{app}"; Flags: ignoreversion
 #endif
 
+#ifdef IncludeAccessibility
+Source: "{#PayloadDir}\Borrador.html"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PayloadDir}\skills\examples\*"; DestDir: "{app}\skills\examples"; Flags: ignoreversion recursesubdirs
+#endif
+
 #ifdef IncludeManual
 Source: "{#PayloadDir}\BaliDesktop-*-Manual-ES.pdf"; DestDir: "{app}"; Flags: ignoreversion
 #endif
